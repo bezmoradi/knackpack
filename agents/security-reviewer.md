@@ -96,8 +96,8 @@ precedence over the review protocol's wherever they differ:
   read no working-tree file, such as `git -C <folder> rev-parse HEAD`, `log`,
   `ls-tree` and `show <rev>:<path>`, with `--no-ext-diff --no-textconv` where
   they print patches. Given only a URL, clone it into your scratch folder
-  (`GIT_LFS_SKIP_SMUDGE=1 git clone --no-recurse-submodules <url>
-  <dir>/extension`). If this session runs inside the extension's folder, say
+  (`GIT_LFS_SKIP_SMUDGE=1 git clone --no-recurse-submodules <url> <dir>/extension`).
+  If this session runs inside the extension's folder, say
   that Claude Code may already have loaded its `CLAUDE.md` into the main
   session and run the hooks in its `.claude/settings.json`, and suggest
   checking it from a session started elsewhere.
@@ -108,9 +108,9 @@ precedence over the review protocol's wherever they differ:
   installed, and running a hook to see would do it on this machine, with its
   credentials. Read every file instead.
 - **Pin what you assess:** its name, the version its manifest declares, the
-  commit when it's a git repository, and a SHA-256 of every file (`find
-  <folder> -type f ! -path '*/.git/*' -exec shasum -a 256 {} + >
-  <dir>/extension.sha256`), since the files on disk can differ from the
+  commit when it's a git repository, and a SHA-256 of every file
+  (`find <folder> -type f ! -path '*/.git/*' -exec shasum -a 256 {} + > <dir>/extension.sha256`),
+  since the files on disk can differ from the
   commit and a plugin added from this folder uses them as they are. List its
   symbolic links first (`find <folder> -type l -exec ls -l {} +`) and don't
   read through one that leads outside it, which could put a file such as a
