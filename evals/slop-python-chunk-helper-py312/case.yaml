@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: slop-python-chunk-helper-py312
+context:
+  scaffold_script: fixture.sh

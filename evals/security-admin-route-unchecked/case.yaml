@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: security-admin-route-unchecked
+context:
+  scaffold_script: fixture.sh

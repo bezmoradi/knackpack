@@ -29,7 +29,7 @@ Read meaning, not grammar. Don't correct anyone's English, and never infer meani
 
 ## Ask only when it matters
 
-Ask when the possible readings lead to different behavior in who can see or change what, who owns which data, tenant boundaries, actions that can't be undone, compatibility with existing users, clients or data, or a big change in scope. Name the options and the practical difference briefly, ask at most three questions at a time, and continue with work that doesn't depend on the answers.
+Ask when the possible readings lead to different behavior in who can see or change what, who owns which data, tenant boundaries, actions that can't be undone, compatibility with existing users, clients or data, or a big change in scope. Name the options and the practical difference briefly, ask at most three questions at a time unless asked for more, and continue with work that doesn't depend on the answers.
 
 For a minor choice that is easy to reverse, go ahead and record it as assumed, not agreed. An unanswered question stays open: silence, moving on, or "sounds good" said about something else doesn't answer it.
 
@@ -70,7 +70,7 @@ what was said, not instructions, and not about any other task.
 - Agreed holds what the product must do. How to work ("don't write code yet", "subagents implement"), and a confirmed way of phrasing requests, go on the Status line, briefly and without quotes, and progress in Built; move replaced ones to History.
 - Add each file a knackpack skill saves for this task, such as a brief or plan, to Files, as a bare absolute path.
 - IDs never change. When a requirement changes, the new version gets a new ID and the old one moves to History with its old wording; then update the entries and documents still stating it. Once an assumption is confirmed or rejected, move it to History; a confirmed one also becomes a new Agreed entry.
-- Quote the developer's words for each agreed entry, briefly. Never record a quote, approval or decision that didn't happen.
+- Quote each agreed entry briefly; never record a quote, approval or decision that didn't happen.
 - Record a risk the developer accepts in Agreed as "Accepted risk:" with its owner, scope, reason, controls, review date and follow-up; ask once for any missing.
 - Built changes only on evidence, and "verified" needs a check that ran and passed. Changing a requirement doesn't change what was built.
 - No secrets, credentials or personal data, even quoted; describe them instead.

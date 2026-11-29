@@ -28,6 +28,7 @@ Scale the detail to the uncertainty and the risk: a small fix may need three sen
 - **Title:** the observable change or defect, such as "Keep account filters after returning from account details", never "Improve UX" or "Handle errors".
 - **Problem:** who or what is affected, what happens now, and the impact the user or the evidence states, not one you infer. Link the source (a design, a log, an incident) rather than pasting it.
 - **Outcome and scope:** the intended result, and exclusions where they prevent a likely misunderstanding. Keep implementation ideas in their own clearly labeled section.
+- **Behavior through interfaces:** describe what should happen in terms of what users and callers see and rely on, such as a page, an endpoint, a command, a function's signature, a file format, a setting or an event, not `path:line`. An issue can wait months while the code moves, and a line number then points at the wrong code while the contract it names still holds. Where a pointer helps someone start, name the module or symbol, never a line. Evidence keeps its locations: a stack trace, a log line or a failing check stays as captured, since it records where something happened at a known version.
 - **Acceptance criteria:** observable conditions that decide whether this issue is done, including boundary, failure, permission, accessibility, data-integrity or operational behavior where they matter. Given/When/Then helps for a scenario; plain bullets are usually shorter. Never "works correctly", "fully tested" or "production ready" without saying what shows it. The team's definition of done covers recurring obligations such as review and standard tests: don't paste it into each issue.
 - **Evidence and dependencies:** links, and blockers only where they really block.
 - **Open questions:** what isn't decided, marked as outside the scope until it is.
@@ -36,8 +37,8 @@ Fit the content to the kind of work:
 
 | Kind | Must have | Avoid |
 | --- | --- | --- |
-| Bug | Expected and actual behavior, version or environment, the reproduction if known, impact as reported, evidence | Invented steps, frequency or impact; a suspected cause stated as confirmed |
-| Feature | Problem, who it's for, intended behavior, scope, acceptance criteria | Mandating an unapproved design |
+| Bug | Expected and actual behavior, version or environment, the reproduction if known, impact as reported, evidence with its locations as captured, such as a stack trace's files and lines | Invented steps, frequency or impact; a suspected cause stated as confirmed |
+| Feature | Problem, who it's for, intended behavior, scope, acceptance criteria | Mandating an unapproved design; `path:line` in place of the behavior |
 | Engineering task | The concrete system outcome, constraints, how it's verified | An artificial user story; vague "cleanup" |
 | Spike | The decision it informs, the evidence needed, the deliverable, when to stop | Open-ended "investigate"; promising an outcome |
 | Incident follow-up | The failure mechanism the evidence supports, what reduces recurrence, verification | Sensitive incident detail; blame |

@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: explain-default-two-paragraphs-kept
+context:
+  scaffold_script: fixture.sh
+  # The conversation so far: a fix to the overdue report, then an unrelated
+  # question and its answer. Claude Code resumes it under the session ID of
+  # its last entry.
+  history_file: history.jsonl

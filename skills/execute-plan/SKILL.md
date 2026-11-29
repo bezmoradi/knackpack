@@ -22,11 +22,9 @@ These rules hold for the whole run:
 
 - **Delegate every implementation change, whatever its size.** Source code,
   tests, configuration, migrations and build files are changed by an
-  implementation subagent, a one-line fix included: "it's only one line" is
-  how an orchestrator turns back into the developer and stops checking the
-  work.
-- **Delegate by coherent package, not by line or file.** One implementer can
-  own a one-line fix, or several tightly coupled packages; the number of
+  implementation subagent: "it's only one line" is how an orchestrator
+  turns back into the developer and stops checking the work.
+- **Delegate by coherent package, not by line or file.** The number of
   agents follows the structure of the work, never a wish to delegate more.
 - **A report is evidence, not proof.** Accept a package only after reading
   its actual diff and seeing its checks pass.
@@ -99,44 +97,37 @@ it or they explicitly say to build around it; otherwise say the brief is
 unchecked, and after `error` or no output, stop and ask on any `Blocking: yes`
 you see.
 
-- Keep tightly coupled packages in one assignment, and keep a package whole:
+- Keep tightly coupled packages in one assignment and each package whole:
   splitting one across agents makes them negotiate a contract that only the
   plan should set.
-- Give each assignment explicit ownership: the files, modules or
-  responsibilities it may change. Two assignments that run at the same time
-  never own the same file. Shared files that collide easily, such as lock
+- Two assignments that run at the same time never own the same file.
+  Shared files that collide easily, such as lock
   files, generated code, registries, routing tables and migration numbering,
   belong to one owner or to assignments that run in sequence.
 - Run dependent work in the plan's order. Run independent assignments in
   parallel only when the shared contract they build on is settled and
-  committed or written into each prompt, they own separate files, and you've
-  defined where to integrate and verify them together. Different
-  files alone don't make work independent.
-- Start no more implementers at once than there are ready, independent
-  assignments, and fewer when you can't review results as fast as they
-  arrive: an unreviewed result is unverified work.
+  committed or written into each prompt, and you've defined where to
+  integrate and verify them together.
+- Start fewer implementers than ready assignments when you can't review
+  results as fast as they arrive: an unreviewed result is unverified work.
 
 ## 3. Choose where each implementer works
 
 - **One implementer at a time** works in the session's own tree, where you
   can inspect its changes and nothing needs merging.
-- **Implementers running in parallel** each get a separate working copy:
-  start them with the Agent tool's `isolation: "worktree"`. In Claude Code, a
-  worktree-isolated subagent starts from the default branch
-  unless the `worktree.baseRef` setting (from Claude Code 2.1.133) is
-  `"head"`, and even then it sees
-  only committed, tracked files, so uncommitted work in the session's tree,
-  an earlier package's included, is invisible to it. Put the contract and
-  any earlier changes it needs in its prompt, or ask the user before
-  committing them. A worktree left unchanged is cleaned up automatically; one
-  with changes is kept, and the agent's result names its path and branch.
+- **Implementers running in parallel**, or on a performance package, each
+  get a separate working copy: start them with the Agent tool's
+  `isolation: "worktree"`. A worktree-isolated subagent starts from the
+  default branch unless the `worktree.baseRef` setting (from Claude Code
+  2.1.133) is `"head"`, and even then it sees only committed, tracked files,
+  so uncommitted work in the session's tree, an earlier package's included,
+  is invisible to it unless its prompt holds it. A worktree left unchanged
+  is cleaned up automatically; one with changes is kept, and the agent's
+  result names its path and branch.
 
 Use Claude Code's `general-purpose` agent as the implementer, or one the
 project defines. Knackpack's own agents are report-only
 reviewers.
-
-If the Agent tool is missing or denied, stop and tell the user: implementing
-directly is their call, not a fallback to take silently.
 
 ## 4. Write each assignment as a contract
 
@@ -155,23 +146,28 @@ The implementer knows only what its prompt says, so every assignment states:
    suppression to make a check pass.
 6. **Acceptance criteria**: the package's completion criteria from the plan.
 7. **Verification**: the exact commands or runs to perform, and what each
-   should show.
+   should show; where acceptance needs the real app, the project's recorded
+   run or verify recipe (`.claude/skills/run-*/`, `.claude/skills/verify/`).
+   A test it adds counts once seen failing, on the base or a deliberate break
+   in a scratch copy, since one never seen failing may test nothing.
 8. **Reporting**: files changed, decisions it made and why, each check it
-   ran with its command and result, its self-review of the diff against the
-   acceptance criteria, and anything unresolved or blocked.
+   ran with its command and result, each new test's first failing error
+   line, its self-review of the diff against the acceptance criteria, and
+   anything unresolved or blocked.
 
 Ask it to stop and report, rather than force a way through, when a
-central assumption proves false, the work grows beyond its scope, or passing
-a check would mean weakening it.
+central assumption proves false, the work grows beyond its scope, the change
+would weaken a security control, a migration risks data loss, validation
+can't exercise the behavior, or passing a check would mean weakening it.
+Whenever one holds, stop the affected work and reassess it with the user,
+continuing what's independent and safe.
 
-Write assignments that can't be read two ways: "clean up the handler" lets
-an implementer decide the scope; "move the token check before the database
-call, keeping its error response" doesn't.
+Write assignments that can't be read two ways.
 
 ## 5. Coordinate while they work
 
 Background subagents notify you when they finish; while you wait, prepare
-the next assignment or review a finished one rather than do their work.
+the next assignment or review a finished one.
 
 When an implementer reports a blocker, a contract that has to change or
 scope that grew, decide it from the plan and the agreement: answer it, adjust
@@ -197,23 +193,32 @@ For each finished assignment, before marking any package done:
 - Rerun the decisive checks yourself, or confirm from their output that they
   ran against this revision. A claim that a test passed, a test that never
   runs, or a check run before the last edit isn't evidence.
+- At least one deciding check must exercise the changed behavior and not be
+  the implementer's, such as an existing test or the recipe's run: a wrong
+  test can agree with wrong code, and a type check, linter or build decides
+  no behavior.
+- Accept a performance package only on a gain beyond the spread between
+  runs, measured alike before and after; otherwise reset its worktree, never
+  the session's tree, and log the attempt in `PLAN-status.md`, not the plan,
+  which records what's built.
 - Mark the package done in the plan only when its verification and
-  completion criteria pass, naming the check that passed. Otherwise send it
-  back with what failed, and record the attempt beside the package's status:
-  its approach and failure signature, the failing check and its first error
-  line.
+  completion criteria pass, naming the check that passed and each new test's
+  first failing error line. Otherwise send it back with what failed, and
+  record the attempt beside the package's status: its approach and failure
+  signature, the failing check and its first error line.
 
 The same approach failing with the same signature isn't a new attempt,
 since a repeat isn't new evidence: send work back only with a changed
 approach. After 2 failed attempts, or the limit the plan sets for the
 package, start fresh, since patching a wrong approach makes the code worse:
-an agent started only to diagnose, changing nothing, maybe on a stronger
-model, then a new implementer given
-the plan, the attempt history and that diagnosis. A fresh start abandons a
+an agent started only to diagnose, changing nothing, told to name the
+assumption the attempts shared and the one observation that would differ if
+it were false, then a new implementer given the plan, the attempt history
+and that diagnosis. A fresh start abandons a
 parallel implementer's own worktree, left unintegrated; in the session's
 tree, which may hold the user's uncommitted work, it undoes nothing without
 asking. If it fails too, stop that package, keep its diff and logs, and ask
-the user. A blocked package is never marked done.
+the user.
 
 ## 7. Get independent review where the risk calls for it
 
@@ -224,9 +229,8 @@ irreversible effects, concurrency, public contracts, or code that is hard to
 verify by running it.
 
 Start the reviews the plan names for each package: approving the plan for
-execution approved them. With knackpack installed, those are its reviewers,
-such as `knackpack:adversarial-reviewer` for risky changes and
-`knackpack:security-reviewer` for security-sensitive ones. If the risk calls
+execution approved them. With knackpack installed, those are its reviewers.
+If the risk calls
 for a review the plan didn't name, ask the
 user before starting it, and continue other work meanwhile. Give each
 reviewer the change, saying where it is: the worktree's path and the
@@ -256,8 +260,8 @@ You may change files the packages own only to:
 
 Keep each one as narrow as its reason. Before making it, say which exception
 applies and why; afterwards, inspect the resulting diff. A small feature or
-bug fix is never an exception. If you find yourself writing more
-than an integration needs, stop and assign it.
+bug fix is never an exception. If you find yourself writing more than an
+integration needs, stop and assign it.
 
 ## 9. Integrate and accept
 
@@ -277,9 +281,9 @@ only the files its diff changed, by path: `git add -- <new files>` for the
 files it created, since a commit by path takes only files git already
 tracks, then `git commit -m <message> -- <paths>`, which leaves the user's
 other staged work out. Leave out any file that had changes at the baseline,
-since a commit by path takes the whole file, the user's lines included, and
-say which you left out. Commit hooks run after you choose the files, and can
-reject the commit or stage more:
+since a commit by path takes the whole file, the user's lines included.
+Commit hooks run after you choose the files, and can reject the commit or
+stage more:
 
 - If a hook rejects it, unstage the new files (`git reset -q -- <new files>`)
   and treat what the hook reported as a failed check.
@@ -298,27 +302,21 @@ When every assigned package is in:
 - Review the whole diff against the baseline for unintended changes,
   leftover debugging code and files nothing asked for.
 - Check every requirement in the plan's coverage table against the evidence.
-- Update the plan's statuses, and the intent record's Built entries if
-  knackpack keeps one, from what passed.
+- Update the intent record's Built entries, if knackpack keeps one, from
+  what passed.
 
-Keep the plan honest throughout: record meaningful deviations, reassess
-downstream packages when a contract changes, drop steps the approach no
-longer needs, and don't hide scope growth inside a progress update.
+Keep the plan honest throughout: record meaningful deviations, drop steps
+the approach no longer needs, and don't hide scope growth inside a progress
+update.
 
-## 10. Stop when the plan stops holding
-
-Stop the affected work and reassess with the user when a central assumption
-proves false, the change would weaken a security control, a migration risks
-data loss, the work outgrows the agreed scope, validation can't exercise
-the behavior, or passing a check would mean loosening it. Continue
-independent work that's still safe.
-
-## 11. Report
+## 10. Report
 
 End with:
 
 - Completed, incomplete and blocked packages, kept apart, each with the check
-  that decides it.
+  that decides it and the one its implementer didn't write.
+- For a package needing the real app with no recorded recipe, a suggestion
+  to run `/run-skill-generator`, not a silently skipped check.
 - The files changed, the integrated revision you verified, and any commits
   you made, with each file you left out of them and why.
 - The checks you ran yourself, with their results; label anything only an
