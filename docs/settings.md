@@ -1,0 +1,37 @@
+# Settings
+
+Every `KNACKPACK_*` environment variable a knackpack hook, script, skill or agent reads, with its default and what it changes. Set one in the `env` block of `~/.claude/settings.json`, in a repository's `.claude/settings.local.json`, or in the shell that starts Claude Code. `scripts/check.sh` fails when a hook, script, skill or agent names a `KNACKPACK_*` variable this page doesn't, or this page names one none of them reads.
+
+The hooks' switches take `on`, `1`, `true` or `yes` to turn something on and `off`, `0`, `false` or `no` to turn it off, in any case; any other value counts as unset. "Attended sessions" are those you type in, including background sessions started with `claude --bg`. Headless `claude -p` runs and Agent SDK apps aren't attended (see [Limitations](limitations.md) for how the hooks tell them apart). `claude plugin eval` passes a case only variables named `EVAL_*`, so each hook also reads `EVAL_KNACKPACK_<name>` when `KNACKPACK_<name>` is unset; the Help skill reads them the same way.
+
+## For everyone who uses knackpack
+
+| Setting | Default | Effect | Used by | Can a repository's settings set it? |
+| --- | --- | --- | --- | --- |
+| `KNACKPACK_INTENT` | On in attended sessions, off in headless runs and Agent SDK apps | `off` turns off Track intent's hooks: no rules or record at session start, no reminder with each message, no check for a missed record update. `on` runs them in headless runs and Agent SDK apps too. See [Hooks](whats-inside.md#hooks). | `hooks/track-intent.sh`; the Help skill | Yes; knackpack doesn't check |
+| `KNACKPACK_TURN_CHECK` | On, in every session, whatever `KNACKPACK_INTENT` says | `off` stops the [turn check](whats-inside.md#turn-check), which sends Claude back once at a turn's end to run the checks for code it edited after its last command. | `hooks/track-intent.sh`; the Help skill | Yes; knackpack doesn't check |
+| `KNACKPACK_CHALLENGE` | On in attended sessions, off in headless runs and Agent SDK apps | `off` replaces the [challenge rules](whats-inside.md#challenge-rules) with one line telling Claude not to start Challenge requirements on its own, so it runs only when you ask. `on` prints the rules in headless runs and Agent SDK apps too. | `hooks/challenge.sh`; the Help skill | Yes; knackpack doesn't check |
+| `KNACKPACK_DOCS` | Unset: briefs, plans and incident documents are saved only outside your repository | `repo` also commits the requirements brief, the plan, `ROOT-CAUSE.md` and `INCIDENT.md` under `.knackpack/<task>/`, with `.knackpack/feature.json`, through `scripts/commit-docs.sh`; the challenge hook prints the rules for those commits in every session, and Fix incident accepts only a diagnosis that is committed and unchanged. See [Committed documents](usage.md#committed-documents). | `hooks/challenge.sh`, `scripts/commit-docs.sh`, `scripts/incident-check.sh`; the Challenge requirements, Plan implementation, Execute plan, Debug incident, Fix incident, Incident review, Handoff and Help skills; the architecture reviewer | No. `scripts/commit-docs.sh` refuses to commit, and the challenge hook prints a short note instead of the rules, when a `.claude/settings.json` in the folder or above it, or any `.claude/settings.json` or `.claude/settings.local.json` git tracks, names the variable or uses a `\u` escape. Set it in your environment, your user settings, `--settings` or an untracked `.claude/settings.local.json` |
+| `KNACKPACK_INCIDENT_APPROVED_SHA256` | Unset: Fix incident asks you to approve the diagnosis, and refuses in a headless run | The SHA-256 of the `ROOT-CAUSE.md` you approved, the committed blob's with `KNACKPACK_DOCS=repo`. `scripts/incident-check.sh` lets the fix start only when it matches the diagnosis as it is now. See [Incidents](usage.md#incidents). | `scripts/incident-check.sh`, which Fix incident runs | No. `scripts/incident-check.sh` refuses when the repository's settings may set it, by the same rule as `KNACKPACK_DOCS` |
+| `KNACKPACK_CONTEXT` | On in attended sessions, off in headless runs and Agent SDK apps | `off` turns off the [context warning](whats-inside.md#context-warning) at 400,000 and 500,000 tokens. `on` runs it in headless runs and Agent SDK apps too. | `hooks/context.sh`; the Help skill | Yes; knackpack doesn't check |
+| `KNACKPACK_COMPACT` | On, in every session | `off` turns off the [compaction focus](whats-inside.md#compaction-focus), the instructions that make a compaction's summary keep what Claude found out. It doesn't turn off the gate below. | `hooks/compact.sh`; the Help skill | Yes; knackpack doesn't check |
+| `KNACKPACK_COMPACT_GATE` | Off | `on` stops a `/compact` you type in an attended session that has no checkpoint saved since its last compaction, until you run `/knackpack:checkpoint`; `/compact skip-checkpoint` compacts once without one. It never stops an automatic compaction, and it keeps one empty file per session under `~/.local/state/knackpack/compact`. | `hooks/compact.sh`; the Help skill | Yes; knackpack doesn't check |
+| `KNACKPACK_UPDATE_CHECK` | On in attended sessions, unless Claude Code's `DISABLE_UPDATES`, `DISABLE_AUTOUPDATER` or `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is set; off in headless runs and Agent SDK apps | `off` turns off the [update notice](whats-inside.md#update-notice) and its one request to GitHub at session start. `on` runs it despite those three variables, and in headless runs and Agent SDK apps. | `hooks/update.sh`; the Help skill | Yes; knackpack doesn't check |
+| `KNACKPACK_REPLY_CHECK` | On, in every session | `off` stops the [reply check](whats-inside.md#reply-check), which sends a knackpack agent back once when its verdict or findings line is missing or malformed. | `hooks/reply-contract.sh`; the Help skill | Yes; knackpack doesn't check |
+
+## For working on knackpack
+
+These are read by the maintainer's scripts in a clone of this repository, from the shell that runs them; see [Local Development](development.md).
+
+| Setting | Default | Effect | Used by |
+| --- | --- | --- | --- |
+| `KNACKPACK_LINTERS` | Each linter runs when it's installed, and a missing one is listed as skipped | `off` skips every linter, as CI's macOS job does. `required` fails when one isn't installed, as CI's Linux job does. | `scripts/check.sh` |
+| `KNACKPACK_AUDIT_BUDGET` | Unset: each file's cap comes from its size, $0.05 per 1,000 bytes, from $2 to $8 | A number of dollars that caps the prompt audit's run on every file instead. | `scripts/prompt-audit.sh` |
+| `KNACKPACK_AUDIT_MAX_USD` | `12` | The most the caps of the files one audit would run may add up to, in dollars. Above it, the audit stops before it spends anything. | `scripts/prompt-audit.sh` |
+| `KNACKPACK_AUDIT_MAX_FILES` | Not read | No longer read; when it's set, the audit says so and that `KNACKPACK_AUDIT_MAX_USD` caps the spend instead. | `scripts/prompt-audit.sh` |
+| `KNACKPACK_TRIGGER_BUDGET` | `5` | The most the trigger gate may spend on each commit it gates, in dollars, across every case and both versions. | `scripts/trigger-gate.sh` |
+| `KNACKPACK_TRIGGER_RUNS` | Each case's own runs, mostly 1 | How many times the trigger gate runs each case on each side. A count other than the one a kept result used measures afresh. | `scripts/trigger-gate.sh` |
+
+## Names that aren't settings
+
+`KNACKPACK_EOF` in the code health reviewer's instructions is the end marker of the heredocs it writes its measurement scripts with. Nothing reads it from the environment.

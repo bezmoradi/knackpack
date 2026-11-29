@@ -23,7 +23,7 @@ Never invent business rules or silently turn assumptions into requirements.
 
 ## When you started it yourself
 
-Keep it short: a full brief before every small edit costs more than it saves.
+Keep it short: a full brief before every small edit costs more than it saves. If the developer asked for a full challenge or a pressure test, skip this section.
 
 - Read the request, the code it touches and anything else stating that behavior, such as docs or usage text, and name each gap that changes what gets built or whether it's safe, with what shows it. Say plainly when there is none: a made-up gap costs time to dismiss and teaches the developer to skip your challenges.
 - Ask only blocking questions (section 7), at most three. The change request authorizes the change, so make every part that doesn't depend on an answer in the same turn, recording minor choices as assumptions.
@@ -36,6 +36,19 @@ Otherwise, follow every section in full.
 
 Never write into the repository unless the user asks. To save the brief, use the session scratchpad named in your system prompt, if there is one. Otherwise run `printenv TMPDIR` once (use `/tmp` if it prints nothing) and use the folder `claude-${CLAUDE_SESSION_ID}` inside it, writing the folder's full path literally in every later command. Create it with `mkdir -p -m 700 <folder>`, then check it with `[ -d <folder> ] && [ ! -L <folder> ] && [ -O <folder> ] && chmod 700 <folder>`; if the check fails, stop and tell the user. With `KNACKPACK_DOCS=repo` set, also commit the brief as knackpack's session-start rules say.
 
+## A full challenge
+
+When the developer asks for a full challenge of a plan or requirements, or runs this skill on one, ask until no decision that changes the result (section 7) is left assumed, in as few rounds as dependencies allow.
+
+- A round asks every such question whose prerequisites are settled, none that waits on an open one, whose answer could make it moot. Recompute after each reply; if rounds stop converging, name the disagreement that blocks.
+- Number a round's questions 1, 2, 3, not `Q-<n>`, which the intent record uses; each as section 8 says, with a recommendation "yes" accepts and a one-line tradeoff. Use plain text: AskUserQuestion takes at most four questions (Claude Code 2.1.332), and fixed options push toward multiple choice.
+- Never ask what the repository or tools can settle: look it up, in a background subagent if that would hold up the round, holding back only questions that depend on it.
+- "Whatever you think" or "sounds good" settles no blocking question: say what you'll assume and ask for a yes.
+- A numbered reply ("1 yes, 2 no, use X", "yes to all") settles each question it names; a bare "yes" to several is ambiguous, so ask which.
+- A term used unlike the glossary, unannounced: ask which meaning holds before recording it.
+- A blocking question someone else must answer: offer them a numbered questionnaire beside the brief, written only on a yes.
+- After each round, save the brief (section 12) with unanswered questions open, so a session ending there, even headless, leaves a checked brief. With none left, list the agreed decisions briefly for the developer to confirm; until then, the intent record keeps any not accepted in words as assumed.
+
 ## 1. Establish the task and its maturity
 
 The request to challenge is the text passed with this skill. If nothing was
@@ -45,10 +58,6 @@ took. If given a file path, such as a spec or ticket export, read it.
 Identify what you received (an early idea, feature request, bug report,
 specification, proposed solution or change to agreed behavior) and
 adapt the depth to it.
-
-A small, reversible change may need only a few acceptance criteria.
-A change involving sensitive data, money, permissions, or irreversible actions
-requires more explicit decisions and verification.
 
 When you follow every section, implement only when the user explicitly asks;
 in the short form above, the change request is that ask.
@@ -61,15 +70,9 @@ Determine:
 - What are they trying to accomplish?
 - What happens today?
 - Why is the current behavior insufficient?
-- What observable outcome would count as improvement?
 - What constraints must the solution respect?
-- What is explicitly outside this change?
 
 Separate the desired outcome from the proposed mechanism.
-
-For example, "add Redis" is a mechanism; "reduce repeated catalog lookups
-while keeping updates visible within the agreed freshness window" is an
-outcome and a constraint.
 
 Do not assume the mechanism is wrong. Determine whether it is a genuine
 constraint, an informed choice, or an untested suggestion.
@@ -108,9 +111,6 @@ Maintain a concise working record:
 
 Do not relabel your recommendation as the user's requirement.
 
-Distinguish hard constraints from preferences. Ask what makes an apparent
-constraint mandatory when that changes the solution.
-
 If you can't verify a claim, say so.
 
 ## 5. Challenge the request
@@ -123,7 +123,6 @@ Investigate these dimensions where relevant.
 - Could a smaller change achieve the same outcome?
 - Does an existing capability already meet the need?
 - Does the request treat a symptom and leave the cause?
-- What evidence would show that the change helped?
 
 Require an observable outcome that fits the task, and a number only where it
 needs one.
@@ -135,7 +134,7 @@ needs one.
 - Are ownership, roles, tenant boundaries, or delegated authority relevant?
 - What happens when permissions change during a long-running operation?
 
-Do not invent access policy. Identify the decision and its consequences.
+Identify the decision and its consequences.
 
 ### Behavioral completeness
 
@@ -145,9 +144,6 @@ Do not invent access policy. Identify the decision and its consequences.
 - What state transitions are valid?
 - What does success mean: accepted, queued, completed, or durable?
 - What happens on failure, timeout, cancellation, retry, or partial completion?
-
-Distinguish behavior that must be specified from details the implementer can
-decide.
 
 ### Boundaries and compatibility
 
@@ -159,19 +155,11 @@ decide.
 
 ### Operational expectations
 
-Translate vague terms into observable expectations where consequential:
-
-- "Fast": which operation, measured where, under what workload?
-- "Reliable": which failures must be tolerated, and what recovery?
-- "Real time": what maximum delay?
-- "Scalable": which growth dimension and operating range?
-- "Secure": which actors, assets, actions, and protections?
-- "Auditable": which events, evidence, access, and retention?
-
-Do not invent latency targets, availability objectives, retention periods,
-traffic volumes, or recovery limits.
-
-Propose values only when useful, label them as proposals, and explain the basis.
+Where it matters, turn "fast", "reliable", "real time", "scalable", "secure" or
+"auditable" into what can be observed: which operation, workload, failures,
+delay, growth, actors, assets or events. Never invent latency, availability,
+retention, traffic or recovery targets; propose a value only when useful,
+labeled as a proposal with its basis.
 
 ### Data and lifecycle
 
@@ -188,8 +176,7 @@ Propose values only when useful, label them as proposals, and explain the basis.
 - Can a legitimate feature become an expensive abuse path?
 - Are irreversible actions sufficiently constrained?
 
-Identify security requirements for the security reviewer.
-Do not claim that requirements analysis replaces a threat model or ASVS review.
+Identify security requirements for the security reviewer, which can plan them before coding.
 
 ## 6. Handle bug reports differently from feature requests
 
@@ -250,10 +237,8 @@ any other open question is marked `Blocking: no`.
 
 ## 8. Ask high-value questions
 
-Before asking, check whether the evidence already answers it.
-
-Ask the smallest batch that unlocks the next meaningful decision.
-Prefer one to three consequential questions at a time.
+Outside a full challenge, ask the smallest batch that unlocks the next
+meaningful decision, preferably one to three consequential questions.
 
 For each question:
 
@@ -268,22 +253,20 @@ should we keep the successful resources and report partial completion, or
 attempt cleanup? This changes retries, recovery work and what the user is
 charged for." Ask each question about one concrete case, as this one does.
 
-When a decision has a few discrete options and the AskUserQuestion tool is
-available, use it, your recommended option first; otherwise ask in plain text.
-
-Do not ask the user to make technical choices you can responsibly resolve.
+Outside a full challenge, when a decision has a few discrete options and the
+AskUserQuestion tool is available, use it, your recommended option first; otherwise ask in plain text.
 
 If the user does not answer a blocking question, leave the dependent decision
 unresolved. Silence is not approval.
 
 ## 9. Produce testable acceptance criteria
 
-Assign stable identifiers to consequential requirements, such as REQ-01.
-If knackpack's intent tracking keeps a record for this session, share its
-numbering, so an ID never means two things in the plan, handoff or a review:
-a confirmed requirement keeps its REQ ID there, or the one it gets when you
-record it, and one you propose that isn't agreed takes a PROP ID from the
-record's Not agreed section. Name the record's path in the brief.
+Give consequential requirements stable IDs, such as REQ-01. If knackpack's
+intent tracking keeps a record for this session, share its numbering, so an
+ID never means two things in the plan, handoff or a review: a confirmed
+requirement keeps its REQ ID there, or gets one when you record it, and an
+unagreed proposal takes a PROP ID from the record's Not agreed section. Name
+the record's path in the brief.
 
 For each requirement, state:
 
@@ -307,14 +290,12 @@ For security-sensitive actions, include both permitted and denied cases.
 For irreversible side effects, include retry and partial-failure cases.
 
 Mark criteria that depend on unresolved decisions as provisional.
-Do not present an incomplete set as implementation-ready.
 
 ## 10. Check feasibility without designing the entire system
 
 Investigate whether the requirements can coexist.
 
-Explain the concrete conflict and available tradeoffs, such as immediate
-revocation versus long-lived offline credentials.
+Explain the concrete conflict and available tradeoffs.
 
 Do not call something impossible just because the obvious implementation is
 hard.
@@ -329,9 +310,6 @@ When feasibility is uncertain, propose or perform an authorized bounded spike:
 
 Run spike code outside the working tree, in a scratch directory, and delete
 it once answered.
-
-Keep implementation options separate from requirements unless the mechanism
-is itself an established constraint.
 
 ## 11. Control scope and requirement changes
 
@@ -357,11 +335,9 @@ When a requirement changes:
 - Reassess dependencies, tests, estimates, and security assumptions.
 - Preserve a concise decision record.
 
-Do not keep contradictory requirements active.
-
 ## 12. Provide an implementation handoff
 
-Scale the output to the task. Give the brief in the conversation, and always
+Give the brief in the conversation, and always
 save it as `REQUIREMENTS.md` in the folder from Where to save, or as `REQUIREMENTS-<short-name>.md` if one for another task is
 already there, so it can be handed to other agents. If the repository names one document as the source of truth for requirements or decisions, say so and offer to add the brief there as a section instead; a scratch brief is a snapshot, so say that it is.
 
@@ -419,22 +395,18 @@ on indented lines. Risks are other bullets. With no questions, write
 `- None.`
 
 ### Handoff
-What the planner, test designer and reviewers need to examine next. With
-knackpack, `knackpack:security-reviewer` can take security requirements in
-plan mode before coding, `knackpack:architecture-reviewer` a consequential
-design, and after implementation every knackpack reviewer given the IDs,
-such as `knackpack:adversarial-reviewer`, reports each as verified, violated
-or not verified, so give them to whichever reviewers run.
+What the planner, test designer and reviewers need to examine next. Before
+coding, `knackpack:architecture-reviewer` can take a consequential design;
+after it, every knackpack reviewer given the IDs reports each as verified,
+violated or not verified.
 
 ## 13. Maintain independent judgment
 
-When the user disagrees, weigh their evidence against the disputed requirement
+When the user disagrees, weigh their evidence, not their insistence, against the disputed requirement
 or assumption, explain the practical consequence, then keep, revise or
 withdraw your objection and update the requirement record.
 
 Use direct language.
-
-Do not become agreeable under pressure or stubborn after being corrected.
 
 ## Completion rule
 

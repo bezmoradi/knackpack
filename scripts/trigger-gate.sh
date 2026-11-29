@@ -19,6 +19,20 @@
 #       accept the gate's verdict on that component's description change,
 #       after reading it, so it stops blocking; <component> is its name as
 #       knackpack ships it, such as knackpack:research
+#   sh scripts/trigger-gate.sh --rerun <component> <N> [<commit>]
+#       a second look the maintainer starts, never the hook: run only that
+#       component's cases N more times on each side, pool those runs with the
+#       kept first runs and any earlier rerun of the same descriptions, and
+#       compare them as strictly as the first runs
+#
+# The hook runs origin/main's copy of this script, from origin/main's
+# prompt-audit.sh, so a branch can't change what judges its own push. Run by
+# hand, it is the checkout's copy, which is fine for trying a change to it; to
+# run ahead of a push what the push will run, and save results it reuses, run
+# origin/main's copy:
+#   c=$(git show origin/main:scripts/trigger-gate.sh) && sh -c "$c" trigger-gate.sh HEAD
+# Like the other scripts, this is a check for an agent that follows the
+# rules, not a security boundary.
 #
 # A description is the description: line in the frontmatter of
 # skills/*/SKILL.md or agents/*.md. A skill with disable-model-invocation:
@@ -46,6 +60,16 @@
 # Code version, so pushing the same description again costs nothing and gives
 # the same answer: a run's outcome varies, and rerolling until it passes
 # would make the check meaningless. A run that ended in an error isn't kept.
+# Each kept run's trace.jsonl is copied next to its result, from the folder
+# claude plugin eval keeps with --keep-temp, which is then removed, so a block
+# can be read later; traces untouched for 30 days are deleted.
+#
+# A rerun is kept under its own key: N, the first runs' keys, both
+# descriptions, the case version and the Claude Code version. Once a rerun's
+# runs are all kept, the gate, hook included, pools them with the first runs;
+# it never starts one. Pooling can't clear one unlucky miss against a base
+# that never misses, so a pooled result that still drops still blocks, and
+# --accept stays the maintainer's way past it.
 #
 # Exit status: 0 when nothing blocks, 1 when a component regressed or wasn't
 # measured, 2 when the gate couldn't run. git push --no-verify skips the hook.
@@ -83,6 +107,17 @@ model_off() { # <commit> <path>: true for a skill that sets disable-model-invoca
 }
 
 hash() { git hash-object --stdin; } # the text on stdin's git hash, as a short, safe file name
+
+rkey() { # <name> <N> <first key> <case tree> <base description> <candidate description>: a rerun's key
+	printf '%s-%s' "$1" "$(printf 'trigger-gate-rerun/1\n%s\n%s\n%s\n%s\n%s\n%s\n' "$2" "$3" "$4" "$5" "$6" "$version" | hash)"
+}
+
+counts() { # <key>: "<runs that passed> <runs>" of a kept outcome
+	jq -r '"\([.runs[] | select(.)] | length) \(.runs | length)"' "$store/$1.json"
+}
+
+rerun_n=
+rerun_comp=
 
 wt_base=
 wt_cand=
@@ -126,15 +161,15 @@ spent() { # the dollars this gate run has spent so far
 	cat "$tmp"/*.cost 2>/dev/null | awk '{ s += $1 } END { printf "%.2f", s }'
 }
 
-measure() { # <tree> <case> <kind> <tool> <name> <key>: run one case, keeping its outcome when it ran
-	dir=$1 c=$2 kind=$3 tool=$4 n=$5 k=$6
+measure() { # <tree> <case> <kind> <tool> <name> <key> [<runs>]: run one case, keeping its outcome when it ran
+	dir=$1 c=$2 kind=$3 tool=$4 n=$5 k=$6 r=${7:-}
 	left=$(spent | awk -v b="$budget" '{ l = b - $1; if (l < 0.005) print 0; else printf "%.2f", l }')
 	if [ "$left" = 0 ]; then
 		printf '{"error":"the budget of $%s was spent before this case could run; set KNACKPACK_TRIGGER_BUDGET higher"}\n' "$budget" >"$tmp/$k.outcome"
 		return
 	fi
-	set -- claude plugin eval "$dir" --case "$c" --scaffold --ablation none --trust-plugin --max-cost-usd "$left"
-	[ -z "$runs" ] || set -- "$@" --runs "$runs"
+	set -- claude plugin eval "$dir" --case "$c" --scaffold --ablation none --trust-plugin --keep-temp --max-cost-usd "$left"
+	[ -z "$r" ] || set -- "$@" --runs "$r"
 	"$@" --allow-tools Edit --json "$tmp/$k.result.json" </dev/null >"$tmp/$k.out" 2>"$tmp/$k.err"
 	jq -r '(.costUsd // 0) + ([.cases[]?.arms[]?[]?.judgeCostUsd // 0] | add // 0)' "$tmp/$k.result.json" >"$tmp/$k.cost" 2>/dev/null ||
 		rm -f "$tmp/$k.cost"
@@ -143,9 +178,28 @@ measure() { # <tree> <case> <kind> <tool> <name> <key>: run one case, keeping it
 		why=$(head -c 300 "$tmp/$k.err" 2>/dev/null | tr '\n' ' ' | sed 's/[[:space:]]*$//')
 		jq -cn --arg w "claude plugin eval gave no result it could read${why:+: $why}" '{error: $w}' >"$tmp/$k.outcome"
 	fi
+	# Each run's trace, in run order; --keep-temp keeps the folder it is in.
+	jq -r --arg case "$c" '[.cases[]? | select(.name == $case)] | first | .arms.with[]? | .tracePath // ""' \
+		"$tmp/$k.result.json" >"$tmp/$k.traces" 2>/dev/null || : >"$tmp/$k.traces"
 	if jq -e 'has("runs")' "$tmp/$k.outcome" >/dev/null 2>&1; then
+		i=0
+		while IFS= read -r p; do
+			i=$((i + 1))
+			[ -z "$p" ] || [ ! -f "$p" ] || cp "$p" "$store/$k.trace-$i.jsonl"
+		done <"$tmp/$k.traces"
 		cp "$tmp/$k.result.json" "$store/$k.result.json" && mv "$tmp/$k.outcome" "$store/$k.json"
 	fi
+	# Remove what --keep-temp kept, as claude plugin eval would have without
+	# it: a folder of ours named e-* directly in /tmp, holding out/trace.jsonl.
+	# eval leaves parts of it read-only, so they are made writable first.
+	while IFS= read -r p; do
+		d=${p%/out/trace.jsonl}
+		[ "$d" != "$p" ] || continue
+		case $d in /tmp/e-* | /private/tmp/e-*) ;; *) continue ;; esac
+		case ${d#*/tmp/e-} in '' | */* | *..*) continue ;; esac
+		# shellcheck disable=SC3067 # test -O isn't POSIX, but dash and bash both have it
+		[ ! -d "$d" ] || [ -L "$d" ] || [ ! -O "$d" ] || { chmod -R u+rwx "$d" 2>/dev/null; rm -rf "$d" 2>/dev/null; }
+	done <"$tmp/$k.traces"
 }
 
 gate() { # <commit>: gate the descriptions it changes since the base; prints and returns the status
@@ -157,6 +211,7 @@ gate() { # <commit>: gate the descriptions it changes since the base; prints and
 	short=$(git rev-parse --short "$commit") mbshort=$(git rev-parse --short "$mb")
 	tmp=$(mktemp -d "${TMPDIR:-/tmp}/kp-trigger-gate.XXXXXX") || fail "can't make a temporary folder"
 	mkdir -p "$store" || fail "can't create $store"
+	find "$store" -type f -name '*.trace-*.jsonl' -mtime +30 -exec rm -f {} + 2>/dev/null
 	git diff --name-only --diff-filter=d "$mb" "$commit" -- 'skills/*/SKILL.md' 'agents/*.md' >"$tmp/changed" ||
 		fail "can't list the changed files"
 	: >"$tmp/list"
@@ -178,6 +233,11 @@ gate() { # <commit>: gate the descriptions it changes since the base; prints and
 			printf '%s %s %s\n' "$tool" "$n" "$f" >>"$tmp/list"
 		fi
 	done <"$tmp/changed"
+	if [ -n "$rerun_comp" ]; then
+		awk -v n="$rerun_comp" '$2 == n' "$tmp/list" >"$tmp/list-1" && mv "$tmp/list-1" "$tmp/list" && : >"$tmp/notes" ||
+			fail "can't pick out knackpack:$rerun_comp"
+		[ -s "$tmp/list" ] || fail "$short changes no description of knackpack:$rerun_comp that this gate measures since $base, so there is nothing to rerun"
+	fi
 	if [ ! -s "$tmp/list" ]; then
 		if [ -s "$tmp/notes" ]; then
 			printf 'trigger-gate: %s changes no description this gate measures since %s\n' "$short" "$base"
@@ -208,45 +268,78 @@ gate() { # <commit>: gate the descriptions it changes since the base; prints and
 			}' ./*/prompt.md) | sort -u >"$tmp/tags" || fail "can't read the tags of the eval cases on $base"
 	fi
 
-	# What to run: <side> <case> <kind> <tool> <name> <key>, for each component's
-	# cases on each side, unless a result is kept.
+	# What to run: <side> <case> <kind> <tool> <name> <key> <case tree>, for each
+	# component's cases on each side, unless a result is kept, and for a rerun
+	# the same with the rerun's key and then the first run's.
 	: >"$tmp/plan"
+	: >"$tmp/rplan"
 	while read -r tool n f; do
 		awk -v c="knackpack:$n" '$3 == c && $4 == 1 { print $1, $2 }' "$tmp/tags" >"$tmp/cases-$n"
 		[ -s "$tmp/cases-$n" ] || continue
+		db=$(desc "$mb" "$f") dc=$(desc "$commit" "$f")
 		for side in base cand; do
-			if [ "$side" = base ]; then d=$(desc "$mb" "$f"); else d=$(desc "$commit" "$f"); fi
+			if [ "$side" = base ]; then d=$db; else d=$dc; fi
 			while read -r c kind; do
 				tree=$(git rev-parse "$base:evals/$c") || fail "can't read evals/$c on $base"
 				key=$n-$(printf 'trigger-gate/1\n%s\n%s\n%s\n%s\n%s\n%s\n' "$n" "$kind" "$d" "$tree" "${runs:-case}" "$version" | hash)
-				printf '%s %s %s %s %s %s\n' "$side" "$c" "$kind" "$tool" "$n" "$key" >>"$tmp/plan"
+				printf '%s %s %s %s %s %s %s\n' "$side" "$c" "$kind" "$tool" "$n" "$key" "$tree" >>"$tmp/plan"
+				[ -z "$rerun_n" ] ||
+					printf '%s %s %s %s %s %s %s\n' "$side" "$c" "$kind" "$tool" "$n" "$(rkey "$n" "$rerun_n" "$key" "$tree" "$db" "$dc")" "$key" >>"$tmp/rplan"
 			done <"$tmp/cases-$n"
 		done
 	done <"$tmp/list"
+	runplan=$tmp/plan r=$runs
+	if [ -n "$rerun_n" ]; then
+		[ -s "$tmp/rplan" ] || fail "no case on $base measures knackpack:$rerun_comp, so there is nothing to rerun"
+		while read -r _ _ _ _ _ _ k; do
+			[ -f "$store/$k.json" ] ||
+				fail "knackpack:$rerun_comp has no kept first runs for these descriptions at $short${runs:+ with KNACKPACK_TRIGGER_RUNS=$runs}; run the gate first, since a rerun adds to its runs"
+		done <"$tmp/rplan"
+		runplan=$tmp/rplan r=$rerun_n
+	fi
 	todo=0
-	while read -r _ _ _ _ _ k; do [ -f "$store/$k.json" ] || todo=$((todo + 1)); done <"$tmp/plan"
+	while read -r _ _ _ _ _ k _; do [ -f "$store/$k.json" ] || todo=$((todo + 1)); done <"$runplan"
 	if [ "$todo" -gt 0 ]; then
 		for side in base cand; do
 			if [ "$side" = base ]; then rev=$mb wt_base=$tmp/base wt=$tmp/base; else rev=$commit wt_cand=$tmp/cand wt=$tmp/cand; fi
 			git worktree add --detach --quiet "$wt" "$rev" 2>/dev/null || fail "can't check out $rev in a worktree"
 			rm -rf "$wt/evals" && cp -R "$tmp/main/evals" "$wt/evals" || fail "can't put $base's eval cases into the worktree of $rev"
 		done
-		printf 'trigger-gate: running %d eval case run(s) for the descriptions %s changes, on %s and on %s, minutes each, up to $%s in all\n' \
-			"$todo" "$short" "$mbshort" "$short" "$budget"
-		while read -r side c kind tool n k; do
+		if [ -n "$rerun_n" ]; then
+			printf 'trigger-gate: rerunning %d case(s) of knackpack:%s %d more time(s) each, on %s and on %s, minutes each, up to $%s in all\n' \
+				"$todo" "$rerun_comp" "$rerun_n" "$mbshort" "$short" "$budget"
+		else
+			printf 'trigger-gate: running %d eval case run(s) for the descriptions %s changes, on %s and on %s, minutes each, up to $%s in all\n' \
+				"$todo" "$short" "$mbshort" "$short" "$budget"
+		fi
+		while read -r side c kind tool n k _; do
 			[ ! -f "$store/$k.json" ] || continue
 			if [ "$side" = base ]; then wt=$wt_base; else wt=$wt_cand; fi
-			measure "$wt" "$c" "$kind" "$tool" "$n" "$k"
-		done <"$tmp/plan"
+			measure "$wt" "$c" "$kind" "$tool" "$n" "$k" "$r"
+		done <"$runplan"
 		printf 'trigger-gate: spent $%s\n' "$(spent)"
 		[ -z "$in_hook" ] || printf 'trigger-gate: if the push now fails with a closed connection, the runs outlasted it; push again, which reuses these results\n'
+	fi
+
+	# A rerun whose runs are all kept joins its descriptions' index of reruns,
+	# which the gate pools from here on.
+	if [ -n "$rerun_n" ]; then
+		while read -r tool n f; do
+			pair=$n-$(printf '%s\n%s\n%s\n%s\n' "$tool" "$n" "$(desc "$mb" "$f")" "$(desc "$commit" "$f")" | hash)
+			done_all=1
+			while read -r _ _ _ _ _ k _; do [ -f "$store/$k.json" ] || done_all=0; done <"$tmp/rplan"
+			if [ "$done_all" = 1 ] && ! grep -qx "$rerun_n" "$store/$pair.reruns" 2>/dev/null; then
+				printf '%s\n' "$rerun_n" >>"$store/$pair.reruns" || fail "can't write to $store"
+			fi
+		done <"$tmp/list"
 	fi
 
 	status=0
 	printf 'trigger-gate: descriptions %s changes, base %s -> %s\n' "$short" "$mbshort" "$short"
 	cat "$tmp/notes"
 	while read -r tool n f; do
-		pair=$n-$(printf '%s\n%s\n%s\n%s\n' "$tool" "$n" "$(desc "$mb" "$f")" "$(desc "$commit" "$f")" | hash)
+		db=$(desc "$mb" "$f") dc=$(desc "$commit" "$f")
+		pair=$n-$(printf '%s\n%s\n%s\n%s\n' "$tool" "$n" "$db" "$dc" | hash)
 		if [ ! -s "$tmp/cases-$n" ]; then
 			others=$(awk -v c="knackpack:$n" '$3 == c && $4 == 0' "$tmp/tags" | wc -l | tr -d ' ')
 			line="no case on $base is tagged trigger and \"starts:knackpack:$n\" or \"quiet:knackpack:$n\""
@@ -260,15 +353,35 @@ gate() { # <commit>: gate the descriptions it changes since the base; prints and
 			fi
 			continue
 		fi
-		# <case> <kind> <base passes> <base runs> <candidate passes> <candidate runs> <candidate key>
+		# The reruns to pool: each N in the index whose runs are all kept for
+		# these first runs.
+		pool=
+		for N in $(sort -un "$store/$pair.reruns" 2>/dev/null); do
+			case $N in *[!0-9]* | 0*) continue ;; esac
+			whole=1
+			while read -r side c kind _ nn k tree; do
+				[ "$nn" = "$n" ] || continue
+				[ -f "$store/$(rkey "$n" "$N" "$k" "$tree" "$db" "$dc").json" ] || { whole=0; break; }
+			done <"$tmp/plan"
+			[ "$whole" = 0 ] || pool="$pool $N"
+		done
+		# <case> <kind> <base passes> <base runs> <candidate passes> <candidate runs> <candidate key> <base key>
 		: >"$tmp/rows"
 		err=
 		while read -r c kind; do
-			row="$c $kind"
+			row="$c $kind" keys=
 			for side in base cand; do
-				k=$(awk -v s="$side" -v c="$c" -v n="$n" '$1 == s && $2 == c && $5 == n { print $6; exit }' "$tmp/plan")
+				kt=$(awk -v s="$side" -v c="$c" -v n="$n" '$1 == s && $2 == c && $5 == n { print $6, $7; exit }' "$tmp/plan")
+				k=${kt% *} tree=${kt#* }
+				keys="$k $keys"
 				if [ -f "$store/$k.json" ]; then
-					row="$row $(jq -r '"\([.runs[] | select(.)] | length) \(.runs | length)"' "$store/$k.json")"
+					pt=$(counts "$k")
+					p=${pt% *} t=${pt#* }
+					for N in $pool; do
+						pt=$(counts "$(rkey "$n" "$N" "$k" "$tree" "$db" "$dc")")
+						p=$((p + ${pt% *})) t=$((t + ${pt#* }))
+					done
+					row="$row $p $t"
 				else
 					why=$(jq -r '.error // empty' "$tmp/$k.outcome" 2>/dev/null)
 					if [ "$side" = base ]; then at="$mbshort (base)"; else at=$short; fi
@@ -276,8 +389,16 @@ gate() { # <commit>: gate the descriptions it changes since the base; prints and
 					row="$row ? ?"
 				fi
 			done
-			printf '%s %s\n' "$row" "$k" >>"$tmp/rows"
+			printf '%s %s\n' "$row" "$keys" >>"$tmp/rows"
 		done <"$tmp/cases-$n"
+		if [ -n "$rerun_n" ] && [ -z "$err" ]; then
+			while read -r side c kind _ nn k _; do
+				[ "$nn" = "$n" ] && [ ! -f "$store/$k.json" ] || continue
+				why=$(jq -r '.error // empty' "$tmp/$k.outcome" 2>/dev/null)
+				if [ "$side" = base ]; then at="$mbshort (base)"; else at=$short; fi
+				err="$err$(printf '\n           - %s (%s) on %s, rerun %s time(s): %s' "$c" "$kind" "$at" "$rerun_n" "${why:-not run}")"
+			done <"$tmp/rplan"
+		fi
 		if [ -n "$err" ]; then
 			printf '  ERROR    knackpack:%s: a case could not be measured, so nothing was compared:%s\n' "$n" "$err"
 			status=2
@@ -295,19 +416,24 @@ gate() { # <commit>: gate the descriptions it changes since the base; prints and
 				}
 				print (drop ? "drop " : "same ") s
 			}' "$tmp/rows")
+		[ -z "$pool" ] || summary="$summary, pooled with --rerun $(printf '%s' "$pool" | sed 's/^ //; s/ / and /g')"
 		if [ "${summary%% *}" = same ]; then
 			printf '  pass     knackpack:%s: %s\n' "$n" "${summary#* }"
 		elif [ -f "$store/$pair.accepted" ]; then
 			printf '  accepted knackpack:%s: %s\n' "$n" "${summary#* }"
 		else
 			printf '  BLOCKED  knackpack:%s: %s\n' "$n" "${summary#* }"
-			awk -v d="$store" '{ printf "           - %s (%s): %s/%s -> %s/%s; result: %s/%s.result.json\n", $1, $2, $3, $4, $5, $6, d, $7 }' "$tmp/rows"
+			while read -r c kind bp bn cp cn ck bk; do
+				printf '           - %s (%s): %s/%s -> %s/%s; result: %s/%s.result.json\n' "$c" "$kind" "$bp" "$bn" "$cp" "$cn" "$store" "$ck"
+				for t in "$store/$ck".trace-*.jsonl; do [ ! -f "$t" ] || printf '             trace on %s: %s\n' "$short" "$t"; done
+				for t in "$store/$bk".trace-*.jsonl; do [ ! -f "$t" ] || printf '             trace on %s (base): %s\n' "$mbshort" "$t"; done
+			done <"$tmp/rows"
 			printf 'blocked: %s\n' "${summary#* }" >"$store/$pair.verdict"
 			[ "$status" -eq 2 ] || status=1
 		fi
 	done <"$tmp/list"
 	if [ "$status" -eq 1 ]; then
-		printf 'trigger-gate: fix the description and commit; a component no case measures needs its cases on %s first. Once you have read the results and the change is intended, or a case is wrong, run\n  sh scripts/trigger-gate.sh --accept <component> %s\n' "$base" "$short"
+		printf 'trigger-gate: fix the description and commit; a component no case measures needs its cases on %s first. Once you have read the results and the change is intended, or a case is wrong, run\n  sh scripts/trigger-gate.sh --accept <component> %s\nor, for a second look the maintainer chooses, which pools N more runs a side with these, run %s'\''s copy, since the push uses what it keeps:\n  c=$(git show %s:scripts/trigger-gate.sh) && sh -c "$c" trigger-gate.sh --rerun <component> <N> %s\n' "$base" "$short" "$base" "$base" "$short"
 	fi
 	return "$status"
 }
@@ -329,6 +455,13 @@ case ${1:-} in
 	[ -f "$store/$pair.verdict" ] || fail "the gate has blocked nothing for that description of knackpack:$n; run it first"
 	: >"$store/$pair.accepted" || fail "can't write to $store"
 	printf 'trigger-gate: accepted the verdict on this description of knackpack:%s; a change to it is gated again\n' "$n"
+	;;
+--rerun)
+	[ -n "${2:-}" ] && [ -n "${3:-}" ] || fail "usage: sh scripts/trigger-gate.sh --rerun <component> <N> [<commit>]"
+	case $3 in *[!0-9]* | 0*) fail "N must be a whole number from 1" ;; esac
+	rerun_comp=${2#knackpack:} rerun_n=$3
+	gate "${4:-HEAD}"
+	exit $?
 	;;
 --hook)
 	in_hook=1

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: slop-python-registered-exporter-kept
+context:
+  scaffold_script: fixture.sh

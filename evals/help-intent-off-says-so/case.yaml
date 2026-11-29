@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: help-intent-off-says-so
+context:
+  scaffold_script: fixture.sh
+# Intent tracking turned off, as a developer would with KNACKPACK_INTENT=off.
+# claude plugin eval passes only EVAL_* variables, and the hooks read
+# EVAL_KNACKPACK_INTENT when KNACKPACK_INTENT is unset.
+execution:
+  env:
+    EVAL_KNACKPACK_INTENT: "off"

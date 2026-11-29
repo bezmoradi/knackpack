@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: explain-decisions-open-questions
+context:
+  scaffold_script: fixture.sh
+  # The conversation so far: a sign-in limit added, a security review started
+  # in the background, the developer away for lunch, and the review's result
+  # arriving. Claude Code resumes it under the session ID of its last entry,
+  # which is the ID the fixture's intent record is filed under.
+  history_file: history.jsonl
+# Eval runs are headless, where hooks/track-intent.sh prints nothing unless
+# told to, and pass only EVAL_* variables, so this turns intent tracking on.
+execution:
+  env:
+    EVAL_KNACKPACK_INTENT: "on"

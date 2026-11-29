@@ -8,9 +8,10 @@
 # `knackpack-verdict/1: block`, with nothing after it, and every one but the
 # adjudicator has `knackpack-findings/1: critical=N high=N medium=N low=N
 # blocking=N` just before it, where a blocking count above 0 never comes with
-# pass (scripts/review-protocol.md, and the README's "Reading knackpack from a
-# tool"). This hook checks only those two lines; the finding and coverage lines
-# above them are informational, and programs drop a malformed one themselves.
+# pass (scripts/review-protocol.md, and "Reading knackpack from a tool" in
+# docs/reading-from-a-tool.md). This hook checks only those two lines; the
+# finding and coverage lines above them are informational, and programs drop a
+# malformed one themselves.
 #
 # Claude Code delivers a subagent's reply in one of two ways. In auto mode,
 # since 2.1.271, the subagent hands it back through the SubagentHandback tool,
