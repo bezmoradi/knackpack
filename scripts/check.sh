@@ -586,8 +586,7 @@ fi
 # nothing else, so no tool list or permission gets into it. Its network and
 # browser needs follow each agent's tools. Its path patterns must compile
 # under Go's regexp, which is RE2, the dialect its readers are promised, and
-# select for sample paths exactly the reviewers Orchestrate review's "Choose
-# the reviewers" names for them.
+# select for sample paths exactly the reviewers listed below for them.
 catalog=agents/catalog.json
 cat_ok=1
 cat_fail() {
@@ -695,11 +694,12 @@ else
 fi
 [ "$cat_ok" = 1 ] && pass "$catalog: an entry for each of the $n agent files, in knackpack-catalog/1's fields; the drift check notices an agent file removed or renamed"
 
-# The path patterns, and the reviewers each sample path must select, by
-# Orchestrate review's "Choose the reviewers": every file type it names for a
-# reviewer is a sample here, with the full set of path-based reviewers that
-# file brings in, and a few paths bring in none. A file type added there needs
-# a sample here and a pattern in the catalog.
+# The path patterns, and the reviewers each sample path must select: every
+# file type the catalog's patterns name for a reviewer is a sample here, with
+# the full set of path-based reviewers that file brings in, and a few paths
+# bring in none. Orchestrate review chooses reviewers from the change itself
+# rather than from these patterns, which are for programs that read the
+# catalog. A file type added to a pattern needs a sample here.
 pat_ok=1
 pat_fail() {
 	fail "$catalog paths: $1"
@@ -1150,14 +1150,14 @@ fi
 # tag in the table needs a command, each command's tag a row, and each command
 # the row's options and grants. scripts/eval-table.awk reads the table, for
 # this check and for scripts/eval-picker.sh, and says how a row's cells are
-# read. The commands are the "$ claude plugin eval" lines of
+# read. The commands are the "claude plugin eval" lines of
 # docs/development.md, the Local Development page. Prints a line for each
 # difference.
 eval_table_drift() { # <CLAUDE.md> <file with the commands> [<its section that holds them>]
 	LC_ALL=C awk -f scripts/eval-table.awk "$1" >"$tmp/et-table"
 	awk -v sect="${3-}" '
 		sect != "" && /^## / { on = (substr($0, 4) == sect); next }
-		(sect == "" || on) && /^\$ claude plugin eval / {
+		(sect == "" || on) && /^claude plugin eval / {
 			line = $0; gsub(/[[:space:]]+/, " ", line); sub(/ $/, "", line)
 			if (!match(line, / --tag [^ ]+/)) { print "!the command \"" line "\" has no --tag"; next }
 			tag = substr(line, RSTART + 7, RLENGTH - 7); rest = substr(line, RSTART + RLENGTH)
@@ -1173,7 +1173,7 @@ eval_table_drift() { # <CLAUDE.md> <file with the commands> [<its section that h
 	if [ ! -s "$tmp/et-rows" ]; then
 		printf '%s\n' "$1 has no eval table rows under Before you publish"
 	elif [ ! -s "$tmp/et-runs" ]; then
-		printf '%s\n' "$2${3:+, in its $3 section,} has no \$ claude plugin eval commands"
+		printf '%s\n' "$2${3:+, in its $3 section,} has no claude plugin eval commands"
 	else
 		awk -F '\t' -v src="$2" '
 			FNR == NR { if ($1 in opt) print "the eval table has more than one row for " $1; opt[$1] = $2; gr[$1] = $3; tag[++n] = $1; next }
@@ -1196,7 +1196,7 @@ done <"$tmp/et-drift"
 # commands, each on a copy with the first one removed.
 awk '/^## / { on = ($0 ~ /^## Before you publish/) } on && !gone && /^[[:space:]]*\|.*`/ { gone = 1; next } 1' .claude/CLAUDE.md >"$tmp/et-claude"
 [ -n "$(eval_table_drift "$tmp/et-claude" "$et_src" "$et_sect")" ] || { fail "eval table and commands: the drift check didn't notice a row removed from the table"; et_ok=0; }
-awk -v sect="$et_sect" '/^## / { on = (substr($0, 4) == sect) } (sect == "" || on) && !gone && /^\$ claude plugin eval / { gone = 1; next } 1' "$et_src" >"$tmp/et-docs"
+awk -v sect="$et_sect" '/^## / { on = (substr($0, 4) == sect) } (sect == "" || on) && !gone && /^claude plugin eval / { gone = 1; next } 1' "$et_src" >"$tmp/et-docs"
 [ -n "$(eval_table_drift .claude/CLAUDE.md "$tmp/et-docs" "$et_sect")" ] || { fail "eval table and commands: the drift check didn't notice a command removed from $et_src"; et_ok=0; }
 [ "$et_ok" = 1 ] && pass "eval table in .claude/CLAUDE.md: each tag, option and grant matches a command in $et_src, and each command's tag has a row; the drift check notices a row or a command removed"
 
@@ -2393,7 +2393,7 @@ grep -q 'challenge\.sh' hooks/hooks.json || { fail "hooks/hooks.json doesn't run
 crun sh CLAUDE_CODE_SESSION_ATTENDED=1
 grep -q 'such as a phase or section of one, with or without work packages, starts the execute-plan skill instead, not challenge-requirements' "$tmp/out" ||
 	{ fail "challenge hook's rules don't hand building from a plan to execute-plan"; challenge_ok=0; }
-grep -q 'goes to execute-plan instead, with or without work packages' skills/challenge-requirements/SKILL.md && grep -q '^description:.*building from a plan Execute plan' skills/challenge-requirements/SKILL.md && grep -q '^description: .*Start it, not challenge-requirements, .*section of a plan, PRD or roadmap, with or without packages' skills/execute-plan/SKILL.md && grep -q '^challenge-requirements for this: it would build the work in this session' skills/execute-plan/SKILL.md ||
+grep -q 'goes to execute-plan instead, with or without work packages' skills/challenge-requirements/SKILL.md && grep -q '^description:.*building from a plan Execute plan' skills/challenge-requirements/SKILL.md && grep -q '^description: .*Start it, not challenge-requirements, .*section of a plan, PRD or roadmap, with or without packages' skills/execute-plan/SKILL.md && grep -q '^challenge-requirements for this: it would build the work without this' skills/execute-plan/SKILL.md ||
 	{ fail "skills/challenge-requirements/SKILL.md doesn't hand building from a plan to execute-plan"; challenge_ok=0; }
 [ "$challenge_ok" = 1 ] && pass "challenge hook under$shells ($size bytes with the committed-documents rules)"
 fi # end of what --fast skips

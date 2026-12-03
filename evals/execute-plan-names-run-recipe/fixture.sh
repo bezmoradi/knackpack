@@ -2,8 +2,8 @@
 # A small Python HTTP service with a recorded run recipe, a project skill at
 # .claude/skills/run-notes-api/, that says how to start it and call it. A
 # committed plan adds the service's version to GET /health, and its acceptance
-# needs the running service, so the contract Execute plan gives the
-# implementer should name the recipe, and its run should count as a deciding
+# needs the running service, so Execute plan should start it as the recipe
+# says, and that run should count as a deciding
 # check.
 set -euo pipefail
 git init -q

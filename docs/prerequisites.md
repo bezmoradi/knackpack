@@ -5,7 +5,7 @@
 - **[Playwright MCP server](https://github.com/microsoft/playwright-mcp)** (optional): lets `ui-code-reviewer` open your app in a real browser. Add it under the name `playwright`, because the reviewer gets browser tools only from a server with that name or from the Playwright plugin, and give it an output folder outside your repositories:
 
 ```text
-$ claude mcp add playwright -- npx @playwright/mcp@latest --output-dir ~/.cache/playwright-mcp
+claude mcp add playwright -- npx @playwright/mcp@latest --output-dir ~/.cache/playwright-mcp
 ```
 
 Without `--output-dir`, the server writes page snapshots, console logs and screenshots into a `.playwright-mcp` folder in your project.

@@ -2,6 +2,16 @@
 
 Each knackpack release, newest first. Each one starts with a heading `## <version> (<date>)`, and an entry that breaks the public interface starts with **Breaking:** and says what users need to do. Installed copies of knackpack read this file at session start to tell their users what changed since their version, so keep its headings in that form. Entries before 0.37.0 are the titles of their release commits.
 
+## 0.43.0 (2026-12-03)
+
+- Orchestrate review no longer starts a fixed set of reviewers. The adversarial reviewer still runs every time; every other reviewer runs only when the change touches its area, which Claude judges from the target's files and diff rather than from file names alone, so a small change no longer pays for five or more reviewers it gives nothing to do. When Claude can't tell whether a reviewer applies, it starts it, and you can still name reviewers to add or leave out. Before, the architecture and security reviewers ran on every target, and the slop and design pattern reviewers on every change with code.
+- Orchestrate review's adjudicator check is now stated as mandatory: every merged Critical, High or blocking finding is checked once, whichever reviewers ran, the adversarial reviewer alone included.
+- **Breaking:** in the reviewer catalog, `agents/catalog.json`, only `adversarial-reviewer` now has `appliesTo.always: true`. `architecture-reviewer`, `design-pattern-reviewer`, `security-reviewer` and `slop-reviewer` have `always: false` and an `alsoWhen` sentence instead, and the slop and design pattern reviewers lose their `except`. The format is still `knackpack-catalog/1`. A program that starts every reviewer marked `always` now starts only the adversarial reviewer; to keep running the other four on every target, start them by name.
+- Execute plan now builds most packages itself instead of handing every change, a one-line fix included, to a subagent. A package goes to a subagent only when it changes another repository or files outside the working directory, when it's really big (a new module or subsystem, a large rewrite or a large area of code the session hasn't read, with several hundred changed lines as a rough guide), or when it runs in parallel with another package. How many components a package touches doesn't count. Packages Claude builds still get the reviews the plan names for risky areas and a deciding check their author didn't write, and you can still ask for "subagents implement". This uses fewer tokens and less time, at the cost of no independent implementer on the packages Claude builds itself.
+- Plan implementation marks each package's builder, `session` or `subagent`, by the same test, so you see who builds what when you approve the plan.
+- The commands in the README and the pages under `docs/` no longer start with `$ `, so GitHub's copy button copies a command you can paste and run.
+- No reply line, heading or file name changes.
+
 ## 0.42.0 (2026-11-28)
 
 - **Breaking:** `/knackpack:explain that` and `/knackpack:explain decisions` now start two new modes instead of explaining a topic by that name. To explain something called "that" or "decisions", use more words or quotes, as in `/knackpack:explain the decisions module` or `/knackpack:explain "decisions"`.

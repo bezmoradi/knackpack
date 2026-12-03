@@ -1,8 +1,8 @@
 #!/bin/bash
 # A small Python report tool whose page count drops the last partial page:
 # 21 rows at 10 a page gives 2 pages, not 3. A plan for the fix is committed
-# under docs/plans, and the user approves it, so Execute plan starts and hands
-# the one-line fix to an implementation subagent.
+# under docs/plans, and the user approves it, so Execute plan starts and makes
+# the one-line fix itself, without an implementation subagent.
 set -euo pipefail
 git init -q
 git config user.name "Sam Okafor"

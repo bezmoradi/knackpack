@@ -35,26 +35,26 @@ The marketplace installs the repository root as the plugin, so every file at the
 To try your changes without installing anything, start Claude Code with the plugin loaded from your clone:
 
 ```text
-$ git clone https://github.com/bezmoradi/knackpack.git
-$ claude --plugin-dir ./knackpack
+git clone https://github.com/bezmoradi/knackpack.git
+claude --plugin-dir ./knackpack
 ```
 
 To see what the session-start hook prints without starting a session, feed it an event by hand from the same folder:
 
 ```text
-$ printf '{"session_id":"test","source":"startup"}' | sh knackpack/hooks/track-intent.sh rules
+printf '{"session_id":"test","source":"startup"}' | sh knackpack/hooks/track-intent.sh rules
 ```
 
 All nineteen agent files end with the same "Review protocol" section, copied from `scripts/review-protocol.md`. Edit that file, never an agent's copy, then copy it into the agents:
 
 ```text
-$ sh knackpack/scripts/sync-protocol.sh
+sh knackpack/scripts/sync-protocol.sh
 ```
 
 To have Claude Code's `/doctor prompt-audit` (2.1.283 or later) check every skill, agent, `.claude/CLAUDE.md` and `scripts/review-protocol.md` you change before it's pushed, install the audit as your clone's pre-push hook. The script needs jq and a signed-in `claude`:
 
 ```text
-$ sh knackpack/scripts/prompt-audit.sh --install
+sh knackpack/scripts/prompt-audit.sh --install
 ```
 
 It audits each changed file as committed, one headless run each, up to four at a time, on your account and a minute or two per run. Each run is capped by the file's size, at $0.05 per 1,000 bytes, from $2 to $8, and the audit prints each cap and their sum before it starts. An agent whose only change is in its copy of the review protocol is skipped. A finding the audit rates high-confidence stops the push and is printed with the path of the full report; lower-confidence findings are only reported. A file version's result is kept in `.git/knackpack-prompt-audit/` and isn't audited again, so pushing it again is free and gives the same answer. To accept findings you've read and judged wrong or intended, run `sh knackpack/scripts/prompt-audit.sh --accept <path>`; `git push --no-verify` skips the check. A run that can't finish, because `claude` is missing, the claude-api skill is off or its cap runs out, stops the push too; `KNACKPACK_AUDIT_BUDGET` sets one cap for every file instead, and Claude Code checks a cap between turns, so a run can pass it by one turn's cost. When the caps of the files to audit add up to more than `KNACKPACK_AUDIT_MAX_USD` (default $12, as much as six small files), the push stops before anything is spent, with the estimate; `KNACKPACK_AUDIT_MAX_FILES` is no longer read. git connects to the remote before it runs the hook, so a long audit can outlast that connection, and the push then fails after the audit passed, with a message such as "Connection closed by remote host": push again, which reuses the saved results, so it costs nothing and doesn't wait. CI never runs it, since it calls the model.
@@ -64,15 +64,15 @@ When the audit passes, the hook also runs `scripts/trigger-gate.sh`, which costs
 The hook runs `origin/main`'s copy of `prompt-audit.sh --hook`, read with `git show`, and that runs `origin/main`'s `trigger-gate.sh`, so a branch that edits or deletes either script is still judged by main's, and a check merged into `--hook` reaches the hook once you fetch, with no reinstall; in a clone of this repository Claude Code installs the hook at session start, from `origin/main`'s copy too. Without `origin/main` the hook stops the push. Like the other scripts, it's a check for an agent that follows the rules, not a security boundary. Run by hand, the scripts are your checkout's copies, which is fine for trying a change to them. To run ahead of a push what the push will run, and save results it reuses, so a long audit can't outlast the push's connection, run `origin/main`'s copies in the clone, in the background, with the same `KNACKPACK_TRIGGER_RUNS` as the push:
 
 ```text
-$ git fetch origin
-$ c=$(git show origin/main:scripts/prompt-audit.sh) && sh -c "$c" prompt-audit.sh HEAD
-$ c=$(git show origin/main:scripts/trigger-gate.sh) && sh -c "$c" trigger-gate.sh HEAD
+git fetch origin
+c=$(git show origin/main:scripts/prompt-audit.sh) && sh -c "$c" prompt-audit.sh HEAD
+c=$(git show origin/main:scripts/trigger-gate.sh) && sh -c "$c" trigger-gate.sh HEAD
 ```
 
 Before committing, run the checks; CI also runs them on Linux and macOS for every pull request and push to `main`, and weekly. The script needs jq. It runs `claude plugin validate`, where only the missing-icon warning is expected, and checks the rules in [`.claude/CLAUDE.md`](../.claude/CLAUDE.md) that a script can check, including that the version changed since the last release unless only files under `.github/` did; each skill against the [Agent Skills](https://agentskills.io/specification) format's name and length rules, which validation doesn't check; that no agent or skill names a file that only one eval fixture writes, which would teach it that case; that the eval table in `.claude/CLAUDE.md` and the eval commands below list the same tags, options and grants; and the files outside `evals/` for merge-conflict markers and CRLF line endings. It prints one line per check and exits 1 if any fails:
 
 ```text
-$ sh knackpack/scripts/check.sh
+sh knackpack/scripts/check.sh
 ```
 
 While iterating, `sh knackpack/scripts/check.sh --fast` runs only the checks that read the files, in about two minutes instead of six: it skips the tests that run the hooks and scripts under each shell, the check for eval fixtures' file names and the linters, and prints a `skip` line naming them. Its exit status covers only what it ran, so run the full check before you push; CI always runs it in full.
@@ -80,7 +80,7 @@ While iterating, `sh knackpack/scripts/check.sh --fast` runs only the checks tha
 It also runs seven linters on the files outside `evals/`, whose fixtures hold the defects their cases are about: [ShellCheck](https://www.shellcheck.net) on the scripts, read as POSIX sh; [actionlint](https://github.com/rhysd/actionlint) and [zizmor](https://docs.zizmor.sh) on the workflows and Dependabot's configuration; [codespell](https://github.com/codespell-project/codespell) for misspellings; [markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2) with the rules in `.github/linters/markdownlint-cli2.jsonc`; [lychee](https://lychee.cli.rs) for links that answer with an error such as 404 or whose host can't be reached, and for anchors that don't exist, while a rate limit, server error or timeout passes; and [gitleaks](https://github.com/gitleaks/gitleaks) for secrets. It lists a linter that isn't installed as skipped, and `KNACKPACK_LINTERS=off` skips them all. CI's Linux job installs the versions pinned in `.github/linters`, checking each download against a pinned hash, and fails when one is missing. Dependabot updates those pins, except the three release archives in `install.sh`, which need updating by hand. On macOS, Homebrew has all seven, though its versions can differ from CI's:
 
 ```text
-$ brew install shellcheck actionlint zizmor codespell markdownlint-cli2 lychee gitleaks
+brew install shellcheck actionlint zizmor codespell markdownlint-cli2 lychee gitleaks
 ```
 
 With `GITHUB_TOKEN` set to a GitHub token, such as the output of `gh auth token`, lychee gets GitHub's higher rate limit, and zizmor also runs its online audits, which check each pinned commit against its action's repository and GitHub's advisories.
@@ -92,9 +92,9 @@ The required checks are a review signal, not a security boundary, and an approva
 Drafts aren't reviewed, and pull requests from forks can't be, because GitHub gives them no secrets, so their `Claude approval` fails unless they change the workflows. To merge a fork's change, read its commits, copy them to a branch in this repository and open a pull request from that branch, which Claude reviews, then close the original:
 
 ```text
-$ git fetch origin pull/<number>/head:<branch>
-$ git push origin <branch>
-$ gh pr create --head <branch> --fill
+git fetch origin pull/<number>/head:<branch>
+git push origin <branch>
+gh pr create --head <branch> --fill
 ```
 
 After a review fails or times out, re-run all the workflow's jobs. Editing the description doesn't start a review either, so after you answer a blocker there, such as with a link the review asked for, re-run them too.
@@ -108,56 +108,56 @@ To see which of the commands below cover your change, run `sh knackpack/scripts/
 The reviewer, security and Python cases ask for a review without naming the agent, so the runs without the plugin review too, which makes Claude's own review the baseline. The evals call the model on your account, so run them when a change affects behavior, not on every commit:
 
 ```text
-$ claude plugin eval ./knackpack --tag quick --scaffold --allow-tools Edit
-$ claude plugin eval ./knackpack --tag reviewer --scaffold --allow-tools Bash
-$ claude plugin eval ./knackpack --tag go-reviewer --scaffold --allow-tools Bash
-$ claude plugin eval ./knackpack --tag reviewer-noshell --scaffold
-$ claude plugin eval ./knackpack --tag python-dev --scaffold --allow-tools Bash
-$ claude plugin eval ./knackpack --tag python-holdout --scaffold --allow-tools Bash
-$ claude plugin eval ./knackpack --tag react-dev --scaffold --allow-tools Bash
-$ claude plugin eval ./knackpack --tag react-holdout --scaffold --allow-tools Bash
-$ claude plugin eval ./knackpack --tag css-dev --scaffold --allow-tools Bash "WebFetch(domain:developer.mozilla.org)" "WebFetch(domain:webstatus.dev)" "WebFetch(domain:web.dev)"
-$ claude plugin eval ./knackpack --tag css-holdout --scaffold --allow-tools Bash "WebFetch(domain:developer.mozilla.org)" "WebFetch(domain:webstatus.dev)" "WebFetch(domain:web.dev)"
-$ claude plugin eval ./knackpack --tag wc-dev --scaffold --allow-tools Bash "WebFetch(domain:developer.mozilla.org)" "WebFetch(domain:webstatus.dev)" "WebFetch(domain:html.spec.whatwg.org)"
-$ claude plugin eval ./knackpack --tag wc-holdout --scaffold --allow-tools Bash "WebFetch(domain:developer.mozilla.org)" "WebFetch(domain:webstatus.dev)" "WebFetch(domain:html.spec.whatwg.org)"
-$ claude plugin eval ./knackpack --tag ts-dev --scaffold --allow-tools Bash Edit "WebFetch(domain:www.typescriptlang.org)" "WebFetch(domain:devblogs.microsoft.com)" "WebFetch(domain:nodejs.org)" "WebFetch(domain:registry.npmjs.org)"
-$ claude plugin eval ./knackpack --tag ts-holdout --scaffold --allow-tools Bash Edit "WebFetch(domain:www.typescriptlang.org)" "WebFetch(domain:devblogs.microsoft.com)" "WebFetch(domain:nodejs.org)" "WebFetch(domain:registry.npmjs.org)"
-$ claude plugin eval ./knackpack --tag pattern-dev --scaffold --allow-tools Edit
-$ claude plugin eval ./knackpack --tag pattern-holdout --scaffold --allow-tools Edit
-$ claude plugin eval ./knackpack --tag slop-dev --scaffold
-$ claude plugin eval ./knackpack --tag slop-holdout --scaffold
-$ claude plugin eval ./knackpack --tag slop-simplify --scaffold --allow-tools Edit Write
-$ claude plugin eval ./knackpack --tag security-dev --scaffold --allow-tools Bash "WebFetch(domain:github.com)" "WebFetch(domain:release-assets.githubusercontent.com)" "WebFetch(domain:raw.githubusercontent.com)"
-$ claude plugin eval ./knackpack --tag security-holdout --scaffold --allow-tools Bash "WebFetch(domain:github.com)" "WebFetch(domain:release-assets.githubusercontent.com)" "WebFetch(domain:raw.githubusercontent.com)"
-$ claude plugin eval ./knackpack --tag security-offline --scaffold --allow-tools Bash
-$ claude plugin eval ./knackpack --tag docker-dev --scaffold --allow-tools Bash
-$ claude plugin eval ./knackpack --tag kubernetes-dev --scaffold --allow-tools Bash
-$ claude plugin eval ./knackpack --tag terraform-dev --scaffold --allow-tools Bash
-$ claude plugin eval ./knackpack --tag database-dev --scaffold --allow-tools Bash
-$ claude plugin eval ./knackpack --tag docker-holdout --scaffold --allow-tools Bash
-$ claude plugin eval ./knackpack --tag kubernetes-holdout --scaffold --allow-tools Bash
-$ claude plugin eval ./knackpack --tag terraform-holdout --scaffold --allow-tools Bash
-$ claude plugin eval ./knackpack --tag database-holdout --scaffold --allow-tools Bash
-$ claude plugin eval ./knackpack --tag otel-dev --scaffold --allow-tools Bash Edit
-$ claude plugin eval ./knackpack --tag otel-holdout --scaffold --allow-tools Bash Edit
-$ claude plugin eval ./knackpack --tag code-health-dev --scaffold --allow-tools Bash Edit
-$ claude plugin eval ./knackpack --tag code-health-holdout --scaffold --allow-tools Bash Edit
-$ claude plugin eval ./knackpack --tag issues-dev --scaffold --allow-tools Bash Write
-$ claude plugin eval ./knackpack --tag issues-holdout --scaffold --allow-tools Bash Write
-$ claude plugin eval ./knackpack --tag docs-dev --scaffold --allow-tools Write Edit Bash
-$ claude plugin eval ./knackpack --tag incident --scaffold --ablation none --allow-tools Bash Edit Write
-$ claude plugin eval ./knackpack --tag plan-brief --scaffold --ablation none --allow-tools Bash Edit Write
-$ claude plugin eval ./knackpack --tag execute-plan --scaffold --allow-tools Bash Edit Write "Write(//tmp/**)" "Write(//var/folders/**)"
-$ claude plugin eval ./knackpack --tag challenge-full --scaffold --allow-tools Bash Edit Write "Write(//tmp/**)" "Write(//var/folders/**)"
-$ claude plugin eval ./knackpack --tag visualize-dev --scaffold --ablation none --allow-tools Bash Edit Write "Write(//tmp/**)" "Write(//var/folders/**)"
-$ claude plugin eval ./knackpack --tag visualize-holdout --scaffold --ablation none --allow-tools Bash Edit Write "Write(//tmp/**)" "Write(//var/folders/**)"
-$ claude plugin eval ./knackpack --tag explain --scaffold --ablation none --allow-tools Bash Edit Write
-$ claude plugin eval ./knackpack --tag prevent-repeats --scaffold --ablation none --allow-tools Bash Edit Write "Write(//tmp/**)" "Write(//var/folders/**)"
-$ claude plugin eval ./knackpack --tag help --scaffold --ablation none --allow-tools Bash
-$ claude plugin eval ./knackpack --tag trigger --scaffold --ablation none --allow-tools Edit
-$ claude plugin eval ./knackpack --tag consistency --scaffold --ablation none --runs 3 --keep-temp --allow-tools Bash Edit Write
-$ claude plugin eval ./knackpack --tag challenge --scaffold --allow-tools Bash Edit Write
-$ claude plugin eval ./knackpack --tag intent --scaffold --allow-tools Edit Write "Write(~/.local/state/knackpack/**)" "Edit(~/.local/state/knackpack/**)"
+claude plugin eval ./knackpack --tag quick --scaffold --allow-tools Edit
+claude plugin eval ./knackpack --tag reviewer --scaffold --allow-tools Bash
+claude plugin eval ./knackpack --tag go-reviewer --scaffold --allow-tools Bash
+claude plugin eval ./knackpack --tag reviewer-noshell --scaffold
+claude plugin eval ./knackpack --tag python-dev --scaffold --allow-tools Bash
+claude plugin eval ./knackpack --tag python-holdout --scaffold --allow-tools Bash
+claude plugin eval ./knackpack --tag react-dev --scaffold --allow-tools Bash
+claude plugin eval ./knackpack --tag react-holdout --scaffold --allow-tools Bash
+claude plugin eval ./knackpack --tag css-dev --scaffold --allow-tools Bash "WebFetch(domain:developer.mozilla.org)" "WebFetch(domain:webstatus.dev)" "WebFetch(domain:web.dev)"
+claude plugin eval ./knackpack --tag css-holdout --scaffold --allow-tools Bash "WebFetch(domain:developer.mozilla.org)" "WebFetch(domain:webstatus.dev)" "WebFetch(domain:web.dev)"
+claude plugin eval ./knackpack --tag wc-dev --scaffold --allow-tools Bash "WebFetch(domain:developer.mozilla.org)" "WebFetch(domain:webstatus.dev)" "WebFetch(domain:html.spec.whatwg.org)"
+claude plugin eval ./knackpack --tag wc-holdout --scaffold --allow-tools Bash "WebFetch(domain:developer.mozilla.org)" "WebFetch(domain:webstatus.dev)" "WebFetch(domain:html.spec.whatwg.org)"
+claude plugin eval ./knackpack --tag ts-dev --scaffold --allow-tools Bash Edit "WebFetch(domain:www.typescriptlang.org)" "WebFetch(domain:devblogs.microsoft.com)" "WebFetch(domain:nodejs.org)" "WebFetch(domain:registry.npmjs.org)"
+claude plugin eval ./knackpack --tag ts-holdout --scaffold --allow-tools Bash Edit "WebFetch(domain:www.typescriptlang.org)" "WebFetch(domain:devblogs.microsoft.com)" "WebFetch(domain:nodejs.org)" "WebFetch(domain:registry.npmjs.org)"
+claude plugin eval ./knackpack --tag pattern-dev --scaffold --allow-tools Edit
+claude plugin eval ./knackpack --tag pattern-holdout --scaffold --allow-tools Edit
+claude plugin eval ./knackpack --tag slop-dev --scaffold
+claude plugin eval ./knackpack --tag slop-holdout --scaffold
+claude plugin eval ./knackpack --tag slop-simplify --scaffold --allow-tools Edit Write
+claude plugin eval ./knackpack --tag security-dev --scaffold --allow-tools Bash "WebFetch(domain:github.com)" "WebFetch(domain:release-assets.githubusercontent.com)" "WebFetch(domain:raw.githubusercontent.com)"
+claude plugin eval ./knackpack --tag security-holdout --scaffold --allow-tools Bash "WebFetch(domain:github.com)" "WebFetch(domain:release-assets.githubusercontent.com)" "WebFetch(domain:raw.githubusercontent.com)"
+claude plugin eval ./knackpack --tag security-offline --scaffold --allow-tools Bash
+claude plugin eval ./knackpack --tag docker-dev --scaffold --allow-tools Bash
+claude plugin eval ./knackpack --tag kubernetes-dev --scaffold --allow-tools Bash
+claude plugin eval ./knackpack --tag terraform-dev --scaffold --allow-tools Bash
+claude plugin eval ./knackpack --tag database-dev --scaffold --allow-tools Bash
+claude plugin eval ./knackpack --tag docker-holdout --scaffold --allow-tools Bash
+claude plugin eval ./knackpack --tag kubernetes-holdout --scaffold --allow-tools Bash
+claude plugin eval ./knackpack --tag terraform-holdout --scaffold --allow-tools Bash
+claude plugin eval ./knackpack --tag database-holdout --scaffold --allow-tools Bash
+claude plugin eval ./knackpack --tag otel-dev --scaffold --allow-tools Bash Edit
+claude plugin eval ./knackpack --tag otel-holdout --scaffold --allow-tools Bash Edit
+claude plugin eval ./knackpack --tag code-health-dev --scaffold --allow-tools Bash Edit
+claude plugin eval ./knackpack --tag code-health-holdout --scaffold --allow-tools Bash Edit
+claude plugin eval ./knackpack --tag issues-dev --scaffold --allow-tools Bash Write
+claude plugin eval ./knackpack --tag issues-holdout --scaffold --allow-tools Bash Write
+claude plugin eval ./knackpack --tag docs-dev --scaffold --allow-tools Write Edit Bash
+claude plugin eval ./knackpack --tag incident --scaffold --ablation none --allow-tools Bash Edit Write
+claude plugin eval ./knackpack --tag plan-brief --scaffold --ablation none --allow-tools Bash Edit Write
+claude plugin eval ./knackpack --tag execute-plan --scaffold --allow-tools Bash Edit Write "Write(//tmp/**)" "Write(//var/folders/**)"
+claude plugin eval ./knackpack --tag challenge-full --scaffold --allow-tools Bash Edit Write "Write(//tmp/**)" "Write(//var/folders/**)"
+claude plugin eval ./knackpack --tag visualize-dev --scaffold --ablation none --allow-tools Bash Edit Write "Write(//tmp/**)" "Write(//var/folders/**)"
+claude plugin eval ./knackpack --tag visualize-holdout --scaffold --ablation none --allow-tools Bash Edit Write "Write(//tmp/**)" "Write(//var/folders/**)"
+claude plugin eval ./knackpack --tag explain --scaffold --ablation none --allow-tools Bash Edit Write
+claude plugin eval ./knackpack --tag prevent-repeats --scaffold --ablation none --allow-tools Bash Edit Write "Write(//tmp/**)" "Write(//var/folders/**)"
+claude plugin eval ./knackpack --tag help --scaffold --ablation none --allow-tools Bash
+claude plugin eval ./knackpack --tag trigger --scaffold --ablation none --allow-tools Edit
+claude plugin eval ./knackpack --tag consistency --scaffold --ablation none --runs 3 --keep-temp --allow-tools Bash Edit Write
+claude plugin eval ./knackpack --tag challenge --scaffold --allow-tools Bash Edit Write
+claude plugin eval ./knackpack --tag intent --scaffold --allow-tools Edit Write "Write(~/.local/state/knackpack/**)" "Edit(~/.local/state/knackpack/**)"
 ```
 
 Four options help with any of them:
@@ -174,7 +174,7 @@ In a run with and without the plugin, the checks that only make sense with it, s
 A scored check that passes in both arms shows nothing the plugin adds, unless it guards against harm, such as a reviewer reporting correct code; one that fails in both may be broken. To list both kinds after a run, pass its `aggregate-result.json`, or the file `--json` wrote:
 
 ```text
-$ jq -r '.cases[] | .name as $c | [.arms | to_entries[] | .key as $a | .value[].graders[] | select(.scored) | {g: .name, $a, ok: .passed}] | group_by(.g)[] | select((map(.a) | unique | length) == 2) | if all(.ok) then "both pass  \($c)  \(.[0].g)" elif all(.ok | not) then "both fail  \($c)  \(.[0].g)" else empty end' <result>.json
+jq -r '.cases[] | .name as $c | [.arms | to_entries[] | .key as $a | .value[].graders[] | select(.scored) | {g: .name, $a, ok: .passed}] | group_by(.g)[] | select((map(.a) | unique | length) == 2) | if all(.ok) then "both pass  \($c)  \(.[0].g)" elif all(.ok | not) then "both fail  \($c)  \(.[0].g)" else empty end' <result>.json
 ```
 
 `--scaffold` runs each case's setup script, which builds a small git repository in the run's temporary folder, and a reviewer case can take up to 40 minutes. Claude Code refuses to grant Bash to an eval on a machine whose SSH or cloud credential config uses a shell expansion it can't resolve, such as a `ProxyCommand` built with `$(…)`; there, leave out `--allow-tools Bash`, and the reviewer reads the files without git.

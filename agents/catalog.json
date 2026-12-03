@@ -31,7 +31,11 @@
       "name": "architecture-reviewer",
       "kind": "reviewer",
       "summary": "Reviews proposed and implemented architecture against the requirements: boundaries, coupling, consistency, failure handling and operating cost.",
-      "appliesTo": { "always": true, "paths": [] },
+      "appliesTo": {
+        "always": false,
+        "paths": [],
+        "alsoWhen": "When the target changes how components, services or modules depend on or talk to each other, who owns which data, or how the system handles failure, consistency or scale, or is a design or plan."
+      },
       "modes": [],
       "verdict": "knackpack-verdict/1",
       "findings": ["knackpack-findings/1", "knackpack-finding/1"],
@@ -88,9 +92,9 @@
       "kind": "reviewer",
       "summary": "Judges whether one design approach, such as an interface, wrapper or named pattern, fits the problem, the language and its callers.",
       "appliesTo": {
-        "always": true,
+        "always": false,
         "paths": [],
-        "except": "the target has only docs, stylesheets, configuration or lockfiles"
+        "alsoWhen": "When the target adds, changes or relies on an abstraction in code, such as an interface, wrapper, factory, base class, registry or other point of variation."
       },
       "modes": ["identify", "validate", "select", "simplify"],
       "verdict": "knackpack-verdict/1",
@@ -196,7 +200,11 @@
       "name": "security-reviewer",
       "kind": "reviewer",
       "summary": "Security gate built on OWASP ASVS 5.0.0 that plans requirements, reviews changes, verifies fixes and assesses whole systems.",
-      "appliesTo": { "always": true, "paths": [] },
+      "appliesTo": {
+        "always": false,
+        "paths": [],
+        "alsoWhen": "When the target touches identity, authorization, tenant isolation, sensitive data, cryptography, secrets, input from outside, build and deployment trust, workload identities, or AI and MCP tool permissions."
+      },
       "modes": ["plan", "review", "verify-fix", "assess"],
       "verdict": "knackpack-verdict/1",
       "findings": ["knackpack-findings/1", "knackpack-finding/1"],
@@ -208,9 +216,9 @@
       "kind": "reviewer",
       "summary": "Finds maintenance cost a change adds without a reason, such as pass-through layers, unused options or duplicated code, and names the smaller change.",
       "appliesTo": {
-        "always": true,
+        "always": false,
         "paths": [],
-        "except": "the target has only docs, stylesheets, configuration or lockfiles"
+        "alsoWhen": "When the target adds or changes code, apart from docs, stylesheets, configuration or lockfiles alone, since any such change can add layers, options, copies or dependencies nothing needs."
       },
       "modes": [],
       "verdict": "knackpack-verdict/1",

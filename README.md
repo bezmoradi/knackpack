@@ -52,14 +52,14 @@ Or do both with one command:
 You can do the same from your terminal:
 
 ```text
-$ claude plugin marketplace add bezmoradi/knackpack
-$ claude plugin install knackpack@knackpack
+claude plugin marketplace add bezmoradi/knackpack
+claude plugin install knackpack@knackpack
 ```
 
 To make sure knackpack is installed correctly, run the following command; its component inventory should list twenty skills, nineteen agents and seven hooks:
 
 ```text
-$ claude plugin details knackpack
+claude plugin details knackpack
 ```
 
 ## Update
@@ -67,8 +67,8 @@ $ claude plugin details knackpack
 When a new version is released, refresh the marketplace and update the plugin from your terminal:
 
 ```text
-$ claude plugin marketplace update knackpack
-$ claude plugin update knackpack@knackpack
+claude plugin marketplace update knackpack
+claude plugin update knackpack@knackpack
 ```
 
 The new version loads in your next session, or right away if you run `/reload-plugins`. [CHANGELOG.md](CHANGELOG.md) lists what each version changed, and the [update notice](docs/whats-inside.md#update-notice) tells you at session start when a new one is out. To have Claude Code update knackpack for you instead, turn on the marketplace's auto-update in `/plugin`, under Marketplaces: it then updates in the background within ten minutes of your first message, and the new version loads in your next session (see Claude Code's [plugin loading docs](https://code.claude.com/docs/en/plugins/loading.md)).

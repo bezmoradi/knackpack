@@ -2,6 +2,6 @@
 type: tool_used
 tool: Agent
 input_match: '"subagent_type"\s*:\s*"general-purpose"'
-min: 1
+max: 0
 arm: with-only
 ---
