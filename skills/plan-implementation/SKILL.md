@@ -55,8 +55,8 @@ Don't modify implementation code or external systems.
 A request for a plan never authorizes building it. If execution is also
 authorized, finish planning and save the plan, then start knackpack's
 `execute-plan` skill with the plan's absolute path, without inventing another
-approval step. Its subagents make every implementation change, however
-small, and it checks their diffs, so don't implement packages yourself.
+approval step. It picks each package's builder and checks every diff, so
+don't implement packages here.
 
 Existing organizational or repository approvals still apply; name the
 concrete one if it blocks dependent work.
@@ -218,6 +218,9 @@ Each package should have:
 - Locations: verified modules or explicitly proposed new locations.
 - Ownership: the files or modules it may change, so packages that run at
   the same time never share one.
+- Builder: `subagent` for another repository or outside the working
+  directory, really big work (several hundred lines, roughly) or a package
+  run in parallel; otherwise `session`, however many components it touches.
 - Dependencies: prerequisite packages or external decisions.
 - Work: the implementation actions.
 - Validation: how correctness will be established.
@@ -255,10 +258,8 @@ overlapping edits, and a defined integration point with its validation.
 Don't assume tasks are independent just because they change different files.
 
 Don't assume more agents will make the work faster.
-Group packages for implementation subagents by coherent boundaries, never
-one per file: say which packages one implementer should own together, which
-can run in parallel, which share a file and must run one after another, and
-where their results are integrated and verified.
+Say which packages share a file and must run one after another; group
+subagent packages by coherent boundaries, never one per file.
 
 ## 9. Integrate security into the work
 

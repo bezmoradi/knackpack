@@ -31,25 +31,17 @@ Its last line is a tree of every file that isn't ignored, built as reviewers bui
 
 ## 2. Choose the reviewers
 
-Start every reviewer that applies, even when a change touches only one area, unless the user excludes one by name:
+Always start the adversarial reviewer: it covers every kind of change, so a run never ends with no one having tried to break it. There's no fixed list for the others: choose them from the change itself, so a reviewer added to knackpack later is chosen the same way, and a small change doesn't pay for reviewers it gives nothing to do.
 
-- always the adversarial, architecture and security reviewers, and the slop and design pattern reviewers when the target has code, not only docs, stylesheets, configuration or lockfiles;
-- the Go reviewer when the target has Go code (`go.mod` or `*.go` files);
-- the Python reviewer when it has Python (`pyproject.toml`, `setup.py`, `requirements*.txt` or `*.py` files);
-- the Docker reviewer when it has a `Dockerfile`, `Containerfile`, `*.Dockerfile`, `docker-bake.hcl` or Compose file (`compose*.y*ml`, `docker-compose*.y*ml`);
-- the Kubernetes reviewer when it has a Helm chart (`Chart.yaml`), a `kustomization.yaml`, or YAML with top-level `apiVersion:` and `kind:`;
-- the React reviewer when it has `*.jsx` or `*.tsx` files, or a `package.json` that depends on `react`;
-- the Terraform reviewer when it has `*.tf`, `*.tofu`, `*.tfvars`, `*.tftest.hcl` or `terragrunt.hcl` files;
-- the database reviewer when it has migrations or schema (a `migrations`, `migrate` or `alembic` folder, `*.sql`, `schema.prisma`, `schema.rb`) or code that uses a database or Redis client;
-- the OpenTelemetry reviewer when it has an `opentelemetry` dependency, `OTEL_` variables or a Collector configuration (top-level `receivers:` and `exporters:`);
-- the UI reviewer when it has front-end code (HTML, CSS, JSX or TSX components, Vue or Svelte files, or HTML or CSS templates such as `.tmpl`, `.jinja` or `.erb`);
-- the CSS reviewer when it has stylesheets (`*.css`, `*.s[ac]ss`, `*.less`), style blocks or CSS-in-JS;
-- the TypeScript reviewer when it has `*.ts`, `*.tsx`, `*.mts`, `*.cts` or `tsconfig*.json` files, JavaScript under `checkJs` or `// @ts-check` or in a package that ships `.d.ts` files, or a `package.json` whose `types` or `exports` change;
-- the Web Components reviewer when it defines or uses custom elements (`customElements.define`, Lit, FAST, Stencil, or a hyphenated tag in markup, JSX or selectors).
+- Read what the target changes, its list of files and its diff, then go through every `knackpack:` reviewer in your list of agents and start each one whose description covers something the target changes or relies on. Skip one only when its area is untouched.
+- Judge by what the code does, not only by file names: a one-line change to a query, a permission check, a token, a tenant filter or a deployment setting calls for the reviewer of that area though no file name says so.
+- When you can't tell whether a reviewer applies, start it: a missed reviewer costs a defect nobody looks for, an extra one only tokens.
+- Never start the adjudicator here (step 5 does), or the code health reviewer, which assesses a whole code base and runs only when the user asks for it.
+- Follow the user: start a reviewer they name, and leave out one they exclude, the adversarial reviewer included.
 
-Judge that from every file the target covers. For the current change, list every change against the merge base with its target branch (`git diff --no-ext-diff --no-textconv --name-only <merge-base>`) and the untracked files (`git ls-files --others --exclude-standard`); a plain `git diff --name-only` shows only unstaged edits. For a pull request, use its `files` from the forge's CLI (`gh pr view <n> --json files`); for a code base, `git ls-files`.
+For the current change, list every change against the merge base with its target branch (`git diff --no-ext-diff --no-textconv --name-only <merge-base>`) and the untracked files (`git ls-files --others --exclude-standard`); a plain `git diff --name-only` shows only unstaged edits; read the diff itself the same way (`git diff --no-ext-diff --no-textconv <merge-base>`), in parts if it's long. For a pull request, use its `files` and its diff from the forge's CLI (`gh pr view <n> --json files`, `gh pr diff <n>`); for a code base, `git ls-files` and the manifests and entry points it lists.
 
-First tell the user in one line which reviewers you're starting, which you skipped and why, and that the run can take over half an hour and many tokens. Say when the UI, CSS and Web Components reviewers can check only code: no running preview, or no Playwright tools (`mcp__playwright__*` or `mcp__plugin_playwright_playwright__*`).
+First tell the user in one line which reviewers you're starting, which you skipped and, in a few words each, why, and that the run can take over half an hour and many tokens. Say when the UI, CSS and Web Components reviewers can check only code: no running preview, or no Playwright tools (`mcp__playwright__*` or `mcp__plugin_playwright_playwright__*`).
 
 ## 3. Brief every reviewer the same way
 
@@ -78,7 +70,7 @@ Never ask one reviewer to confirm another's finding: it costs their independence
 
 ## 5. Adjudicate once per merged issue
 
-For every merged issue that is Critical or High, or that blocks, start `knackpack:adjudicator` once, however many reviewers reported it; an issue whose block is conditional (step 4) is adjudicated only if it's Critical or High or the user asks. First tell the user in one line how many, since each usually takes 5 to 10 minutes and 70,000 to 110,000 tokens; several can run at once. Give each:
+For every merged issue that is Critical or High, or that blocks, start `knackpack:adjudicator` once, however many reviewers reported it and whichever reviewers you started, the adversarial reviewer alone included. This check is mandatory: never skip it to save time or tokens, since the reviewers didn't adjudicate their own findings (step 3); an issue whose block is conditional (step 4) is adjudicated only if it's Critical or High or the user asks. First tell the user in one line how many, since each usually takes 5 to 10 minutes and 70,000 to 110,000 tokens; several can run at once. Give each:
 
 - the claim, stated once from the merged issue: the trigger, the mechanism and the consequence;
 - the snapshot and base the source reports name, and the relevant paths: for uncommitted work, the tree a reviewer built, since an adjudicator given only a revision snapshots the files as they are when it starts; if sources name different trees, the one the claim is stated from;

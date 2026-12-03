@@ -1,6 +1,6 @@
 ---
 name: execute-plan
-description: Carry out an existing implementation plan as its orchestrator. Start it, not challenge-requirements, before implementing anything from a plan, such as PLAN.md from knackpack's plan-implementation skill or a phase or section of a plan, PRD or roadmap, with or without packages, once the user says to build it ("go ahead with the plan", "implement PLAN-02", "start Phase 0"), and when plan-implementation was asked to implement as well as plan, however small the change, since even a one-line package goes to a subagent, not a direct edit. Claude stays the owner, gives each subagent a bounded package, runs independent ones in parallel in separate git worktrees, reads each diff and reruns its checks, starts the reviews the risk calls for, then integrates and verifies the whole. It starts several subagents, so it costs more tokens than editing directly. Not for writing or revising a plan (plan-implementation), a change with no plan, which Claude makes directly, or a review of finished work (knackpack's reviewers).
+description: Carry out an existing implementation plan as its orchestrator. Start it, not challenge-requirements, before implementing anything from a plan, such as PLAN.md from knackpack's plan-implementation skill or a phase or section of a plan, PRD or roadmap, with or without packages, once the user says to build it ("go ahead with the plan", "implement PLAN-02", "start Phase 0"), and when plan-implementation was asked to implement as well as plan, however small the change. Claude stays the owner and builds most packages itself, handing a subagent only work in another repository or outside the working directory, really big work, or a package that runs in parallel in its own git worktree; it reads every diff and reruns its checks, starts the reviews the risk calls for, then integrates and verifies the whole. Not for writing or revising a plan (plan-implementation), a change with no plan, which Claude makes directly, or a review of finished work (knackpack's reviewers).
 argument-hint: "[path to the plan, and which packages]"
 ---
 
@@ -8,27 +8,19 @@ argument-hint: "[path to the plan, and which packages]"
 
 ## Mission
 
-Turn an agreed plan into a verified, integrated change, as its orchestrator.
-
-You own the engineering outcome: the user's intent, the plan, the
-assignments, their order, the integration and the final acceptance.
-Implementation subagents own the implementation: they investigate, change
-code and tests, run the package's checks and review their own work. Owning
-the outcome doesn't mean writing the code: a parent that writes it can't
-review it independently, and its context fills with detail the run needs
-room for.
+Turn an agreed plan into a verified, integrated change. You own the
+outcome: the user's intent, the plan, the packages, their order, the
+integration and the final acceptance. You build most packages yourself,
+since each handoff to a subagent costs time and tokens and loses detail.
 
 These rules hold for the whole run:
 
-- **Delegate every implementation change, whatever its size.** Source code,
-  tests, configuration, migrations and build files are changed by an
-  implementation subagent: "it's only one line" is how an orchestrator
-  turns back into the developer and stops checking the work.
+- **Build in the session unless a package needs a subagent** (section 2).
+  Spread doesn't count: ten one-line edits in ten components stay here.
 - **Delegate by coherent package, not by line or file.** The number of
   agents follows the structure of the work, never a wish to delegate more.
-- **A report is evidence, not proof.** Accept a package only after reading
-  its actual diff and seeing its checks pass.
-- **Edit the project yourself only under the exceptions in section 8.**
+- **A report is evidence, not proof.** Accept a package, yours included,
+  only after reading its actual diff and seeing its checks pass.
 
 Update the plan file's package status in place as work moves: it's the
 record the user, a later session and other tools read. The exception is a
@@ -38,10 +30,9 @@ needs revising, stop and ask the user to revise it with
 `/knackpack:plan-implementation`, which Claude can't start on its own.
 
 Keep such a plan's package statuses instead in a file named `PLAN-status.md`, saved in the session scratchpad named in your system prompt, if there is one. Otherwise run `printenv TMPDIR` once (use `/tmp` if it prints nothing) and use the folder `claude-${CLAUDE_SESSION_ID}` inside it, writing the folder's full path literally in every later command. Create it with `mkdir -p -m 700 <folder>`, then check it with `[ -d <folder> ] && [ ! -L <folder> ] && [ -O <folder> ] && chmod 700 <folder>`; if the check fails, stop and tell the user.
-The file isn't named `PLAN.md`
-because plan-implementation keeps its own copy of the plan there under that
-name; if `PLAN-status.md` is already there for another task,
-choose another name rather than overwrite it.
+It isn't `PLAN.md`, which plan-implementation uses there; if
+`PLAN-status.md` is already there for another task, choose another name
+rather than overwrite it.
 
 Write nothing into the repository beyond what the packages change and the status updates above.
 
@@ -52,7 +43,8 @@ challenge-requirements: read the plan or section and the code it touches,
 name each gap that would change what gets built or whether it's safe, with
 what shows it, and ask only the questions that block it, at most three.
 Record minor choices as assumptions and go on. Don't start
-challenge-requirements for this: it would build the work in this session.
+challenge-requirements for this: it would build the work without this
+skill's packages and checks.
 
 Execution needs the user's explicit go-ahead for this plan, such as "go
 ahead", "implement it" or a request to plan and then implement. A request
@@ -84,7 +76,22 @@ If your environment has a task list, mirror the packages there.
 
 ## 2. Shape the assignments
 
-Turn the plan's packages into assignments, one per implementer. When the
+Take each package's builder from the plan's `Builder:` field (`session` or
+`subagent`); without one, apply the same test and say which go to subagents
+before starting. A package goes to a subagent when:
+
+- it changes another repository or files outside the working directory. A
+  worktree-isolated subagent copies only this repository, so first create a
+  branch or worktree there yourself and give the subagent that path;
+- it's really big: a new module or subsystem, a large rewrite, or a large
+  area of code this session hasn't read; several hundred changed lines is a
+  rough guide, not a limit;
+- it runs in parallel with another package.
+
+You build the rest. A user's instruction, such as "subagents implement" on
+the intent record's Status line, wins.
+
+Make each subagent package an assignment, one per implementer. When the
 document says what to build but has no packages, such as a PRD section,
 roadmap phase or requirements brief, cut the packages yourself first, by the
 components they change, and say how you cut them. For a brief marked
@@ -115,6 +122,8 @@ you see.
 
 - **One implementer at a time** works in the session's own tree, where you
   can inspect its changes and nothing needs merging.
+- **A performance package you build** goes in its own `git worktree add`,
+  which you can reset without touching your own tree.
 - **Implementers running in parallel**, or on a performance package, each
   get a separate working copy: start them with the Agent tool's
   `isolation: "worktree"`. A worktree-isolated subagent starts from the
@@ -166,8 +175,8 @@ Write assignments that can't be read two ways.
 
 ## 5. Coordinate while they work
 
-Background subagents notify you when they finish; while you wait, prepare
-the next assignment or review a finished one.
+Background subagents notify you when they finish; while you wait, build a
+session package or review a finished one.
 
 When an implementer reports a blocker, a contract that has to change or
 scope that grew, decide it from the plan and the agreement: answer it, adjust
@@ -180,7 +189,8 @@ repeat the mistake.
 
 ## 6. Verify every result yourself
 
-For each finished assignment, before marking any package done:
+For each finished package, yours included, before marking it done (for
+one you built, you are its implementer):
 
 - Read the actual change, with `git status --porcelain` and `git diff` in the
   tree it worked in, new files included, not the summary in its report.
@@ -246,22 +256,13 @@ When reviewers contradict each other or a finding is disputed, weigh the
 evidence each gives; for a Critical or High finding still in doubt, offer an
 independent check by `knackpack:adjudicator`.
 
-## 8. Edit the project yourself only as an exception
+## 8. Build session packages yourself
 
-You may change files the packages own only to:
-
-- resolve a conflict while integrating results,
-- make a small correction that the integration needs and no single
-  assignment owns,
-- fix orchestration or tracking state, such as the plan's status, the task
-  list or the intent record, or
-- act where delegation is impossible or clearly counterproductive, with the
-  user's agreement when that means implementing a package.
-
-Keep each one as narrow as its reason. Before making it, say which exception
-applies and why; afterwards, inspect the resulting diff. A small feature or
-bug fix is never an exception. If you find yourself writing more than an
-integration needs, stop and assign it.
+Build a session package as you'd brief an implementer to: within its
+ownership, under section 4's constraints and stop conditions, with its
+verification run, then check it under section 6 before marking it done.
+While integrating, resolve conflicts and make small corrections no
+assignment owns, saying which and why.
 
 ## 9. Integrate and accept
 
@@ -324,7 +325,7 @@ End with:
 - The reviews run, each with the snapshot its report names and the accepted
   changes made after it, which it didn't see, their unresolved findings, and
   any risk the user accepted.
-- Each direct edit you made under section 8, with its reason.
+- Which packages you built and which subagents built.
 - Worktrees left on disk, by path; remove them only when the user says so.
 - What wasn't done and needs the user's go-ahead, such as committing,
   pushing or deploying.
