@@ -72,6 +72,8 @@ on has changed, or a package is blocked on an open decision, reassess the
 affected packages before assigning them, and keep blocked work out of the
 assignments.
 
+If your environment has a task list, mirror the packages there.
+
 ## 2. Shape the assignments
 
 Take each package's builder from the plan's `Builder:` field (`session` or
@@ -80,12 +82,10 @@ before starting. A package goes to a subagent when:
 
 - it changes another repository or files outside the working directory. A
   worktree-isolated subagent copies only this repository, so first create a
-  branch or worktree there yourself and give the subagent its path, not a
-  checkout that may hold uncommitted work;
-- it's really big: it writes or rewrites a large body of code, such as a new
-  module, subsystem or large rewrite, or must read a large area of code this
-  session hasn't seen; several hundred changed lines is a rough guide, not a
-  limit;
+  branch or worktree there yourself and give the subagent that path;
+- it's really big: a new module or subsystem, a large rewrite, or a large
+  area of code this session hasn't read; several hundred changed lines is a
+  rough guide, not a limit;
 - it runs in parallel with another package.
 
 You build the rest. A user's instruction, such as "subagents implement" on
@@ -170,6 +170,8 @@ would weaken a security control, a migration risks data loss, validation
 can't exercise the behavior, or passing a check would mean weakening it.
 Whenever one holds, stop the affected work and reassess it with the user,
 continuing what's independent and safe.
+
+Write assignments that can't be read two ways.
 
 ## 5. Coordinate while they work
 

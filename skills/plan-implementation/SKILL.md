@@ -55,8 +55,8 @@ Don't modify implementation code or external systems.
 A request for a plan never authorizes building it. If execution is also
 authorized, finish planning and save the plan, then start knackpack's
 `execute-plan` skill with the plan's absolute path, without inventing another
-approval step. It decides who builds each package and checks every diff,
-so don't implement packages here.
+approval step. It picks each package's builder and checks every diff, so
+don't implement packages here.
 
 Existing organizational or repository approvals still apply; name the
 concrete one if it blocks dependent work.
@@ -119,6 +119,8 @@ data models and persistence, reusable utilities and controls, tests and test
 commands, configuration and dependency versions, build, CI, deployment and
 migration mechanisms, and observability conventions.
 
+Use targeted searches and follow the affected execution paths.
+
 Record the baseline revision and relevant local modifications
 (`git rev-parse HEAD`, `git status --porcelain`).
 Never assume a clean working tree. Check, read-only, whether the target branch
@@ -179,6 +181,8 @@ reversibility. For consequential choices, record the decision, its evidence
 and constraints, the main alternative, why the selected approach fits better,
 and its material downside.
 
+Don't create an alternatives matrix for routine local decisions.
+
 Don't preserve an existing pattern when evidence shows it's unsafe or
 incompatible with the requirements.
 
@@ -214,11 +218,9 @@ Each package should have:
 - Locations: verified modules or explicitly proposed new locations.
 - Ownership: the files or modules it may change, so packages that run at
   the same time never share one.
-- Builder: `subagent` if it changes another repository or files outside
-  the working directory, is really big (a new module or subsystem, a large
-  rewrite or a large unread area of code; several hundred changed lines as a
-  rough guide) or runs in parallel with another package; otherwise
-  `session`, however many components it touches.
+- Builder: `subagent` for another repository or outside the working
+  directory, really big work (several hundred lines, roughly) or a package
+  run in parallel; otherwise `session`, however many components it touches.
 - Dependencies: prerequisite packages or external decisions.
 - Work: the implementation actions.
 - Validation: how correctness will be established.
@@ -232,6 +234,9 @@ Prefer packages that can be reviewed and verified independently.
 Organize around coherent behavior rather than file counts.
 Don't split tightly coupled changes into independently deployable steps
 when intermediate states would be broken or unsafe, and say why they stay together.
+
+Implementation order, review or PR boundaries, and deployment order may
+differ.
 
 ## 8. Order work by dependency and risk
 
@@ -253,9 +258,8 @@ overlapping edits, and a defined integration point with its validation.
 Don't assume tasks are independent just because they change different files.
 
 Don't assume more agents will make the work faster.
-Say which packages can run in parallel, which share a file and must run one
-after another, and where results are integrated and verified; group subagent
-packages by coherent boundaries, never one per file.
+Say which packages share a file and must run one after another; group
+subagent packages by coherent boundaries, never one per file.
 
 ## 9. Integrate security into the work
 
