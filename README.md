@@ -18,7 +18,7 @@
 Knackpack is a [Claude Code](https://code.claude.com) plugin with twenty skills, nineteen review agents and a set of hooks. It helps with the work around writing code:
 
 - **Before code:** settle requirements, research the options and plan the work.
-- **While building:** carry out a plan through subagents, write CSS, Web Components and TypeScript that fit your project, write documentation, and turn work into issues on GitHub, GitLab, Jira or Linear.
+- **While building:** carry out a plan, building most of it in the session and handing really big or parallel work to subagents, write CSS, Web Components and TypeScript that fit your project, write documentation, and turn work into issues on GitHub, GitLab, Jira or Linear.
 - **Reviewing:** run reviewers for architecture, security, UI, CSS, Web Components, TypeScript, Go, Python, React, Docker, Kubernetes, Terraform, databases and OpenTelemetry, and reviewers that try to break a change, find what it adds that nobody needs, or check another reviewer's most serious findings.
 - **Incidents:** take a production failure from evidence to a confirmed cause before any fix.
 
