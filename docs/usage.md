@@ -311,7 +311,7 @@ Use the knackpack:code-health-reviewer agent to compare the code's health now wi
 Use the knackpack:adjudicator agent to check this finding: <the claim>.
 ```
 
-Unless you name a target, a reviewer covers everything on your branch that its target branch doesn't have yet, plus uncommitted and untracked work. When there's none, it reviews your last commit and says so. Every reviewer follows the same protocol:
+Unless you name a target, a reviewer covers everything on your branch that its target branch doesn't have yet, plus uncommitted and untracked work. When there's none, it reviews your last commit and says so. Name a commit by its ID to have that one commit reviewed against its parent, wherever it is; to compare your work with a commit instead, name a range such as `abc1234..`. Every reviewer follows the same protocol:
 
 - It records the exact state of your work as a git snapshot, without committing anything or changing your files, and checks at the end that it left everything as it found it, your branches, tags, stash and worktrees included. It also lists any file in the repository that changed while it ran, including files git ignores, such as a built binary.
 - It resolves the target, base and snapshot with knackpack's `scripts/review-scope.sh`, so reviewers running together read the same snapshot against the same base, or by hand, saying so, when it can't run it. It fetches your target branch, from the upstream repository when `origin` is a GitHub fork, which the script asks `gh` about once, but never stops to ask for a password or passphrase: if the fetch needs one, fails or takes more than about a minute, it uses the copy you already have and says so in the report.
