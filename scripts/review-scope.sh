@@ -12,8 +12,11 @@
 #
 # <dir> is the reviewer's scratch folder, made with mktemp -d outside the
 # repository. <target> is what the user named, if anything: a branch (name or
-# <remote>/<name>), a tag or commit, a range A..B or A...B, or a pull request
-# number (12 or #12), which it reads with gh. --own says the user said the
+# <remote>/<name>) or tag to compare with, a commit ID (4 to 64 hex digits that
+# name no branch or tag), which is reviewed against its first parent, a range
+# A..B or A...B, or a pull request number (12 or #12), which it reads with gh.
+# Any other commit expression, such as HEAD~2, is a base to compare with,
+# like a branch. --own says the user said the
 # checked-out branch is theirs. --after repeats the state record for the
 # check at the end of a review and says whether anything changed.
 #
@@ -34,9 +37,9 @@
 #   state_file=<dir>/before.txt
 #   snapshot=<tree or commit under review>
 #   snapshot_kind=tree|commit
-#   snapshot_source=working-tree|head|pull-request|range
+#   snapshot_source=working-tree|head|pull-request|range|commit
 #   base=<commit or tree to diff the snapshot against>
-#   base_source=merge-base|pull-request|named|last-commit|empty-tree|head
+#   base_source=merge-base|pull-request|named|parent|last-commit|empty-tree|head
 #   pr=<pull request number>
 #   files_changed=<files git diff <base> <snapshot> names>
 #   note=<something the report must say>   zero or more
@@ -223,6 +226,17 @@ fetch_branch() { # <branch>
 
 is_pr() { case ${want#\#} in '' | *[!0-9]*) return 1 ;; esac; }
 is_range() { case $want in *..*) return 0 ;; esac; return 1; }
+# A commit ID that names no branch or tag here. A hex name that is a branch
+# or tag keeps meaning the base to compare with, as any branch or tag does.
+is_commit_id() {
+	printf '%s\n' "$want" | grep -Eqx '[0-9a-fA-F]{4,64}' || return 1
+	git show-ref -q --verify "refs/heads/$want" && return 1
+	git show-ref -q --verify "refs/tags/$want" && return 1
+	for rr in $(git remote); do
+		git show-ref -q --verify "refs/remotes/$rr/$want" && return 1
+	done
+	commit_of "$want" >/dev/null
+}
 
 if [ -n "$want" ] && is_pr; then
 	# A pull request: its base branch, head and merge base, read with gh.
@@ -263,6 +277,22 @@ elif [ -n "$want" ] && is_range; then
 	*) base=$a ;;
 	esac
 	bsrc=named snap=$b kind=commit ssrc=range
+elif [ -n "$want" ] && [ -n "$head" ] && is_commit_id; then
+	# One commit: review it against its first parent, wherever it is, rather
+	# than compare the checkout with it.
+	target=$want tsrc=named
+	snap=$(commit_of "$want") kind=commit ssrc=commit tcommit=$snap
+	parents=$(git rev-list --no-walk --parents "$snap" 2>/dev/null | awk '{ print NF - 1 }')
+	if base=$(commit_of "$snap~1"); then
+		bsrc=parent
+		[ "${parents:-1}" -gt 1 ] && note "$want is a merge commit, so this reviews it against its first parent"
+	elif [ "$shallow" = yes ] && grep -qx "$snap" "$(git rev-parse --git-path shallow)" 2>/dev/null; then
+		die "the parent of $want isn't in this shallow repository; deepening it (git fetch --unshallow) needs the user's permission"
+	else
+		base=$empty bsrc=empty-tree
+		note "$want has no parent, so every file in it is part of the change"
+	fi
+	note "the target $want is a commit, so this reviews that commit, not the checkout; to compare committed work with $want instead, name the range $want.."
 elif [ -z "$head" ]; then
 	# No commits yet: every file is part of the change.
 	base=$empty bsrc=empty-tree

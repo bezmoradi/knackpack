@@ -2,6 +2,13 @@
 
 Each knackpack release, newest first. Each one starts with a heading `## <version> (<date>)`, and an entry that breaks the public interface starts with **Breaking:** and says what users need to do. Installed copies of knackpack read this file at session start to tell their users what changed since their version, so keep its headings in that form. Entries before 0.37.0 are the titles of their release commits.
 
+## 0.44.0 (2026-12-07)
+
+- A reviewer or adjudicator given one commit's ID now reviews that commit against its first parent, even when it isn't on the checked-out branch. Before, `scripts/review-scope.sh` took the commit as the base to compare the checkout with, so a commit from another branch or worktree came out as an empty change and the reviewer looked at your last commit instead. A root commit is compared with the empty tree, and a merge commit with its first parent, which the report says. ([#111](https://github.com/bezmoradi/knackpack/issues/111))
+- **Breaking:** a commit's ID named as a reviewer's target no longer means the base to compare your work with. To compare with a commit, name a range such as `abc1234..`, which covers committed work. A branch or tag, a hex name that is one included, and an expression such as `HEAD~2` still mean the base.
+- `review-scope.sh` prints two new values: `snapshot_source=commit` and `base_source=parent`.
+- No reply line, heading or file name changes.
+
 ## 0.43.0 (2026-12-03)
 
 - Orchestrate review no longer starts a fixed set of reviewers. The adversarial reviewer still runs every time; every other reviewer runs only when the change touches its area, which Claude judges from the target's files and diff rather than from file names alone, so a small change no longer pays for five or more reviewers it gives nothing to do. When Claude can't tell whether a reviewer applies, it starts it, and you can still name reviewers to add or leave out. Before, the architecture and security reviewers ran on every target, and the slop and design pattern reviewers on every change with code.

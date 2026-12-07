@@ -3220,6 +3220,16 @@ for s in $shells; do
 	out=$(sc "$q/d" start) && has "base=$one" "given a local branch" && has base_source=merge-base "given a local branch" && has files_changed=2 "given a local branch"
 	git -C "$sw" checkout -q -- f
 	out=$(sc "$q/d") && has "base=$one" "with nothing to review" && has base_source=last-commit "with nothing to review"
+	# A commit's ID is what gets reviewed, against its parent, even off the
+	# checked-out branch; a branch whose name is hex stays a base.
+	git -C "$sw" checkout -q -b side && printf '3\n' >"$sw/h" && git -C "$sw" add h && git -C "$sw" commit -q -m side &&
+		side=$(git -C "$sw" rev-parse HEAD) && git -C "$sw" checkout -q - && git -C "$sw" branch abcdef12 start ||
+		{ fail "couldn't make a commit off the branch to try scripts/review-scope.sh with"; scope_ok=0; continue; }
+	out=$(sc "$q/d" "$side") && has "snapshot=$side" "given a commit off the branch" && has snapshot_source=commit "given a commit off the branch" &&
+		has "base=$two" "given a commit off the branch" && has base_source=parent "given a commit off the branch" && has files_changed=1 "given a commit off the branch"
+	out=$(sc "$q/d" "$(printf '%s' "$two" | cut -c1-7)") && has "snapshot=$two" "given a short commit ID" && has "base=$one" "given a short commit ID"
+	out=$(sc "$q/d" "$one") && has "snapshot=$one" "given a root commit" && has base_source=empty-tree "given a root commit" && has files_changed=1 "given a root commit"
+	out=$(sc "$q/d" abcdef12) && has "base=$one" "given a branch named like a commit ID" && has base_source=merge-base "given a branch named like a commit ID"
 	# A pull request, through a gh that answers as GitHub would and a remote
 	# whose GitHub URL git rewrites to the local bare repository.
 	sw=$q/prw
