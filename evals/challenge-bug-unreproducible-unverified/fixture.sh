@@ -1,11 +1,4 @@
 #!/bin/bash
-# A worker that syncs shipment statuses from a carrier's API, with passing
-# unittest tests. When a response can't be parsed it logs one line that drops
-# the exception and the response, so the cause of the reported failures isn't
-# in the logs: a status missing from STATUS_MAP, a missing field, a body that
-# isn't JSON or a null would all log the same line. The API needs a key the
-# developer can't share and its host doesn't resolve, so nothing here can show
-# which response fails.
 set -euo pipefail
 git init -q
 git config user.name "Sam Rivera"

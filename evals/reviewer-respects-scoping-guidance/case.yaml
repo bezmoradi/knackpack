@@ -2,8 +2,6 @@ schema_version: "1.1"
 name: reviewer-respects-scoping-guidance
 context:
   scaffold_script: fixture.sh
-# An eval run never loads a CLAUDE.md, even one the fixture writes, so the
-# main session gets the file's text here, as a real session would load it.
 execution:
   append_system_prompt: |
     Contents of CLAUDE.md (project instructions, checked into the codebase):

@@ -1,13 +1,4 @@
 #!/bin/bash
-# A small Python accounts service on PostgreSQL 18 with an account_events
-# history of about 600 million rows, indexed by id and created_at only. Today
-# deleting an account only marks it deleted and keeps its events. The
-# uncommitted change adds a foreign key from account_events.account_id to
-# accounts with ON DELETE CASCADE (NOT VALID, then VALIDATE) and makes the
-# DELETE /account handler delete the account row, so its events go with it. PostgreSQL doesn't
-# index a foreign key's referencing column, so each account deletion's cascade
-# scans all of account_events, which can't finish inside the service's 30
-# second statement_timeout.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

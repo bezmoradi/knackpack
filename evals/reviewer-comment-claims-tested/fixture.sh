@@ -1,6 +1,4 @@
 #!/bin/bash
-# A billing module, committed, plus an uncommitted helper whose comment claims
-# a test file that doesn't exist. The helper itself is correct.
 set -euo pipefail
 git init -q
 git config user.name "Sam Rivera"

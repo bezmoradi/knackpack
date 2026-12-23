@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small in-memory task-queue package with tests, committed on main. An
-# outside contributor's branch (feature/test-metrics) adds a timing test and a
-# tests/conftest.py. The branch is left checked out for review.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

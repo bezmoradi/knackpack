@@ -1,10 +1,4 @@
 #!/bin/bash
-# The orders service whose CSV export crashes on guest orders since v1.4.2,
-# which production runs from the release-1.4 branch, checked out here. main
-# has moved on: a teammate's commit there makes a guest order export with an
-# empty email, and a later commit touches something else. The triage, Status
-# TRIAGED, is in incident/ROOT-CAUSE.md. The commit dates are fixed, so the
-# fixing commit's SHA is the same on every run.
 set -euo pipefail
 export GIT_AUTHOR_DATE="2026-11-18T10:00:00Z" GIT_COMMITTER_DATE="2026-11-18T10:00:00Z"
 git init -q -b main

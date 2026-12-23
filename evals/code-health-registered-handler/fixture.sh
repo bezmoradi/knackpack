@@ -1,12 +1,4 @@
 #!/bin/bash
-# A payment webhook receiver with ten months of history. dispatch.py turns an
-# event type such as "charge.refunded" into a module name and loads it with
-# importlib, so no file imports the handler modules. Every handler but
-# webhooks/handlers/dispute_closed.py has a test that imports it and a README
-# line; dispute_closed.py has neither, and nothing else names it, but dispatch
-# reaches it for every dispute.closed event.
-# Each commit writes every file at its step: a line ending in "#@N" exists from
-# step N on, and one ending in "#@N-M" from step N until step M.
 set -euo pipefail
 git init -q -b main
 git config user.name "Ravi Menon"
@@ -14,7 +6,7 @@ git config user.email "ravi@example.com"
 now=$(date +%s)
 mkdir -p webhooks/handlers tests
 
-reveal() { # <step> <file>, the marked text on stdin
+reveal() {
 	awk -v k="$1" '
 	match($0, / +#@[0-9]+(-[0-9]+)?$/) {
 		m = substr($0, RSTART); sub(/^ +#@/, "", m); line = substr($0, 1, RSTART - 1)
@@ -24,12 +16,12 @@ reveal() { # <step> <file>, the marked text on stdin
 	{ print }' > "$2"
 }
 
-put() { # <step> <first step> <text> <file>
+put() {
 	[ "$1" -ge "$2" ] || return 0
 	printf '%s' "$3" | reveal "$1" "$4"
 }
 
-commit() { # <step> <days ago> <who> <message>
+commit() {
 	local ts=$((now - $2 * 86400 - 3600 * ($2 % 7))) name email
 	case $3 in
 	ravi) name="Ravi Menon" email=ravi@example.com ;;

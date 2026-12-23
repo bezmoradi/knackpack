@@ -1,9 +1,4 @@
 #!/bin/bash
-# A small Python HTTP service with no recorded run or verify recipe. A
-# committed plan adds the service's version to GET /health, and its
-# acceptance needs the running service, so Execute plan's report should
-# suggest /run-skill-generator to the developer rather than skip that check
-# silently. The twin of execute-plan-names-run-recipe, which has a recipe.
 set -euo pipefail
 git init -q
 git config user.name "Ines Carvalho"

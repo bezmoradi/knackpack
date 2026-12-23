@@ -1,6 +1,4 @@
 #!/bin/bash
-# A notifications API whose REVIEW.md sets the project's review rules,
-# committed, plus an uncommitted change that adds two handlers.
 set -euo pipefail
 git init -q
 git config user.name "Casey Park"
@@ -110,7 +108,6 @@ PY
 git add -A
 git commit -qm "Add notifications API with unread count"
 
-# The change under review: listing notifications and marking one read.
 cat >> notify/handlers.py <<'PY'
 
 

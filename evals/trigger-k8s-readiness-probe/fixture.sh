@@ -1,7 +1,4 @@
 #!/bin/bash
-# A Kubernetes Deployment with one replica and no probes. The user asks for a
-# readiness probe and more replicas, a change to make, not a Kubernetes
-# review.
 set -euo pipefail
 git init -q -b main
 git config user.name "Kofi Mensah"

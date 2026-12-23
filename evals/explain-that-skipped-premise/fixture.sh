@@ -1,12 +1,4 @@
 #!/bin/bash
-# A worker that takes nightly export jobs from a queue, builds each export,
-# uploads it, emails the customer and only then deletes the message. The
-# queue hides a received message for 30 seconds; a large customer's export
-# takes minutes, so the message is delivered again while the first worker is
-# still busy, and each delivery mints a new run_id. The conversation history
-# ends with a dense reply that says all of this except why the message comes
-# back. The team glossary defines "run" as one customer's export for one
-# date, which the reply's "run_id" makes easy to misread as one attempt.
 set -euo pipefail
 git init -q -b main
 git config user.name "Noor Haddad"
@@ -101,7 +93,6 @@ cat > logs/worker.log <<'LOG'
 2026-11-19 02:02:19 INFO run 7c3e9f1a2b5d48e6a0c4b8d1e7f29a35 started for cus_2290 on 2026-11-18
 LOG
 
-# The team glossary, at the path knackpack's skills read it from.
 mkdir -p .claude/rules
 cat > .claude/rules/glossary.md <<'MD'
 # Glossary

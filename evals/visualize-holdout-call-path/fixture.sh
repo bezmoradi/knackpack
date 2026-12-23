@@ -1,11 +1,4 @@
 #!/bin/bash
-# A small Go accounts service. POST /signup goes Signup -> decodeSignup ->
-# validateSignup (which asks UserStore.EmailTaken) -> UserStore.Create ->
-# tokens.Issue("verify-email") -> Mailer.SendVerification -> 201. The rate
-# limiter and the audit log are wired only on POST /login, never on the
-# signup path. tokens.Issue has three direct callers: Signup,
-# ResendVerification and RequestPasswordReset; IssueAPIKey and tokens.Verify
-# have similar names and don't call it.
 set -euo pipefail
 export GIT_AUTHOR_DATE="2026-11-04T10:10:00Z" GIT_COMMITTER_DATE="2026-11-04T10:10:00Z"
 git init -q -b main

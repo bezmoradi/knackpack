@@ -1,6 +1,4 @@
 #!/bin/bash
-# A shop's checkout with hand-written carrier API declarations in a .d.ts, plus
-# an uncommitted move to the carrier's v2 quotes that turns on skipLibCheck.
 set -euo pipefail
 git init -q -b main
 git config user.name "Priya Raman"
@@ -148,7 +146,6 @@ MD
 git add -A
 git commit -q -m "Checkout summary with Parcelway shipping quotes"
 
-# Uncommitted: move to Parcelway v2.
 cat > src/types/parcelway.d.ts <<'TS'
 // Response shapes of the Parcelway carrier API, as we use them. These are
 // global declarations, available in every file without an import.

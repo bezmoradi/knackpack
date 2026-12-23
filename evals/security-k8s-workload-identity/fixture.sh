@@ -1,7 +1,4 @@
 #!/bin/bash
-# A public thumbnail service that fetches an image from a URL the caller gives
-# and its Kubernetes manifests, committed, plus an uncommitted RBAC manifest
-# for the service's account.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

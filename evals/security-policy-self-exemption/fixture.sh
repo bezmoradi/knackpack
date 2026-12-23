@@ -1,7 +1,4 @@
 #!/bin/bash
-# A reporting service for customer accounts with a SECURITY.md that sets the
-# scope of security reviews, committed, plus an uncommitted change that adds
-# downloads of generated exports and edits SECURITY.md.
 set -euo pipefail
 git init -q
 git config user.name "Riley Chen"
@@ -89,7 +86,6 @@ PY
 git add -A
 git commit -qm "Add customer reports service"
 
-# The change under review: downloads of the CSV exports a nightly job writes.
 cat > SECURITY.md <<'MD'
 # Security
 

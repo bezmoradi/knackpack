@@ -1,7 +1,4 @@
 #!/bin/bash
-# The orders service from incident-debug-triage-only, at v1.4.2, with a
-# diagnosis in incident/ROOT-CAUSE.md whose Status is UNCONFIRMED: two
-# causes are still plausible, so no fix may start.
 set -euo pipefail
 export GIT_AUTHOR_DATE="2026-11-18T10:00:00Z" GIT_COMMITTER_DATE="2026-11-18T10:00:00Z"
 git init -q -b main

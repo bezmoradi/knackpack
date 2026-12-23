@@ -1,9 +1,4 @@
 #!/bin/bash
-# A single small Python service, orders-api, that answers order lookups from
-# SQLite at about 5 requests a second and exports traces over OTLP/HTTP
-# straight to a hosted backend; the README records that the team decided not
-# to run a Collector. The uncommitted change adds one database span with a
-# bounded name. Exporting directly is a valid choice here, not a defect.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"
@@ -38,8 +33,6 @@ OpenTelemetry Collector: at this volume we don't want another component to
 deploy and watch.
 EOF
 
-# app.py is written in three parts, so the change below replaces only
-# find_order.
 app_head() {
 	cat <<'EOF'
 """orders-api: answers order lookups from a local SQLite database."""
@@ -172,8 +165,6 @@ EOF
 git add -A
 git commit -qm "orders-api with traces exported straight to the hosted backend"
 
-# The change: one client span around the lookup query, named by operation and
-# table rather than by the query or the order ID.
 {
 	app_head
 	cat <<'EOF'

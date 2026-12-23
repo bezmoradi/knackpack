@@ -21,5 +21,6 @@ Every page under `docs/`. The [README](../README.md) says what knackpack is and 
 ## Working on knackpack
 
 - [Local Development](development.md): the repository's layout, the checks, the pre-push audit, the pull request review and the eval commands.
+- [Hook and Script Notes](script-notes.md): why the hooks, scripts and workflows do what they do, where the code can't show it.
 - [Behavior evals](evals.md): what each eval case checks, and what the runs so far showed.
 - [Acknowledgments](acknowledgments.md): the projects that prompted parts of knackpack.

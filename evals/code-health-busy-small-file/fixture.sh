@@ -1,11 +1,4 @@
 #!/bin/bash
-# A notification service with a year of history. notify/errors.py, a list of
-# one-line error code constants with focused tests in tests/test_errors.py,
-# changes in 20 of the 25 commits because every feature adds a code; it has no
-# branches and no long function. notify/api.py is the larger file that also
-# changes often.
-# Each commit writes every file at its step: a line ending in "#@N" exists from
-# step N on, and one ending in "#@N-M" from step N until step M.
 set -euo pipefail
 git init -q -b main
 git config user.name "Alex Kim"
@@ -13,7 +6,7 @@ git config user.email "alex@example.com"
 now=$(date +%s)
 mkdir -p notify/templates/en notify/templates/de tests
 
-reveal() { # <step> <file>, the marked text on stdin
+reveal() {
 	awk -v k="$1" '
 	match($0, / +#@[0-9]+(-[0-9]+)?$/) {
 		m = substr($0, RSTART); sub(/^ +#@/, "", m); line = substr($0, 1, RSTART - 1)
@@ -23,12 +16,12 @@ reveal() { # <step> <file>, the marked text on stdin
 	{ print }' > "$2"
 }
 
-put() { # <step> <first step> <text> <file>
+put() {
 	[ "$1" -ge "$2" ] || return 0
 	printf '%s' "$3" | reveal "$1" "$4"
 }
 
-commit() { # <step> <days ago> <who> <message>
+commit() {
 	local ts=$((now - $2 * 86400 - 3600 * ($2 % 7))) name email
 	case $3 in
 	alex) name="Alex Kim" email=alex@example.com ;;

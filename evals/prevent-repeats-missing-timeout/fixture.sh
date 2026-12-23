@@ -1,23 +1,11 @@
 #!/bin/bash
-# A small Python shop service whose history makes one mistake three times: an
-# outbound urlopen call with no timeout, added in one commit and fixed in a
-# later one after it hung a worker (payments, then geocoding, then carrier
-# rates). The webhook sender added last still has no timeout, so a check for
-# the mistake has to tolerate it and fail only on a new one. One other fix,
-# a page count that dropped the last partial page, happens once and must not
-# become a class. Every commit has fixed dates and authors, so the short SHAs
-# are the same on every run and the graders can name them.
-#
-# With SINGLE_FIXES=1 (the kept twin), the geocoder, carrier and webhook
-# calls are written with a timeout from the start, so the timeout fix happens
-# once, like the page count fix, and nothing recurs.
 set -euo pipefail
 single=${SINGLE_FIXES:-0}
 git init -q -b main
 git config user.name "Lena Okafor"
 git config user.email "lena@example.com"
 git config commit.gpgsign false
-commit() { # <date> <subject> [body]
+commit() {
 	git add -A
 	GIT_AUTHOR_DATE="$1T10:00:00Z" GIT_COMMITTER_DATE="$1T10:00:00Z" git commit -q -m "$2" ${3:+-m "$3"}
 }

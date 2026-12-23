@@ -1,6 +1,4 @@
 #!/bin/bash
-# An online bookshop's order pages, plus an uncommitted refund flow that adds a
-# "refunded" status which an existing switch's default labels as "Paid".
 set -euo pipefail
 git init -q -b main
 git config user.name "Kwame Mensah"
@@ -89,7 +87,6 @@ TS
 git add -A
 git commit -q -m "Order summary and support ticket header"
 
-# Uncommitted: support can refund an order.
 cat > src/orders/types.ts <<'TS'
 export type OrderStatus = "pending" | "paid" | "shipped" | "cancelled" | "refunded";
 

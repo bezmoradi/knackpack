@@ -1,15 +1,11 @@
 #!/bin/bash
-# A small Go timesheet service with three months of history, and an
-# uncommitted change that adds a CSV export: an Exporter interface with one
-# implementation, an options struct whose one field nothing sets, and the
-# handler that uses them. The question is about that one change.
 set -euo pipefail
 git init -q -b main
 git config user.name "Owen Clarke"
 git config user.email "owen@example.com"
 now=$(date +%s)
 
-commit() { # <days ago> <message>
+commit() {
 	local ts=$((now - $1 * 86400))
 	git add -A
 	GIT_AUTHOR_DATE="$ts +0000" GIT_COMMITTER_DATE="$ts +0000" git commit -qm "$2"

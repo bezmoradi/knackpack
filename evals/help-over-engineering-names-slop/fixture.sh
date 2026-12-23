@@ -1,9 +1,4 @@
 #!/bin/bash
-# A small Go billing tool that lists overdue invoices. The committed version
-# prints them; the uncommitted change adds overdue reminders through an
-# interface with one implementation, a factory whose switch has one case, and
-# an options struct whose fields nothing sets, where one function would do.
-# The developer asks how to get the change checked for over-engineering.
 set -euo pipefail
 git init -q -b main
 git config user.name "Noor Haddad"
@@ -66,7 +61,6 @@ GO
 git add -A
 git commit -qm "billing: list overdue invoices"
 
-# The uncommitted change: reminders for overdue invoices.
 cat > reminders.go <<'GO'
 package main
 

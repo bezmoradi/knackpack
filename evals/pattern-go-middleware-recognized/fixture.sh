@@ -1,5 +1,4 @@
 #!/bin/bash
-# A Go net/http server with two handlers and no middleware yet.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

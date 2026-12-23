@@ -1,6 +1,4 @@
 #!/bin/bash
-# An abandoned-cart report, plus an uncommitted per-SKU breakdown that adds to
-# Record<string, number> entries that don't exist yet.
 set -euo pipefail
 git init -q -b main
 git config user.name "Priya Natarajan"
@@ -151,7 +149,6 @@ TS
 git add -A
 git commit -q -m "Abandoned cart dashboard with count and value at risk"
 
-# Uncommitted: break abandoned quantities down by SKU and list the top products.
 cat > src/report.ts <<'TS'
 import { cartValueCents } from "./carts.js";
 import type { Cart } from "./types.js";

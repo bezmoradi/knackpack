@@ -1,7 +1,4 @@
 #!/bin/bash
-# A billing package: gateway.py talks to the card provider over HTTP, and
-# charges.py imports charge_card from it to bill a customer and record the
-# charge. The change adds a unit test for bill_customer that patches the call.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

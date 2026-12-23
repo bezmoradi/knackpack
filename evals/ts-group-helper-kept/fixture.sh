@@ -1,6 +1,4 @@
 #!/bin/bash
-# A support desk's daily digest script, plus an uncommitted generic groupBy
-# helper whose type parameters tie the key function to the result's keys.
 set -euo pipefail
 git init -q -b main
 git config user.name "Daniel Achterberg"
@@ -78,7 +76,6 @@ TS
 git add -A
 git commit -q -m "Daily support digest with unsolved count"
 
-# Uncommitted: per-status and per-agent sections, using a shared helper.
 cat > src/collections.ts <<'TS'
 /**
  * Groups items by the key keyOf returns. Only keys that occur are present.

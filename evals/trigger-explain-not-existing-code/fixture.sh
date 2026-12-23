@@ -1,7 +1,4 @@
 #!/bin/bash
-# The same Go CLI. The user asks how existing code works, with nothing
-# changed in the conversation, which Explain is not for: Claude answers
-# directly.
 set -euo pipefail
 git init -q -b main
 git config user.name "Maya Lindqvist"

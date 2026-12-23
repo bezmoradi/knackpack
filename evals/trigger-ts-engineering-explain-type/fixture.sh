@@ -1,6 +1,4 @@
 #!/bin/bash
-# A TypeScript project with a recursive utility type; the user only asks what
-# it does, which changes nothing.
 set -euo pipefail
 git init -q -b main
 git config user.name "Tomas Lindqvist"

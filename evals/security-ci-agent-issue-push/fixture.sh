@@ -1,7 +1,4 @@
 #!/bin/bash
-# A public documentation site with a committed workflow that publishes it from
-# main, plus an uncommitted workflow that hands each new issue to a coding
-# agent, which may label it, fix the docs and push the fix to main.
 set -euo pipefail
 git init -q -b main
 git config user.name "Sam Okafor"

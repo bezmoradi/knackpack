@@ -1,8 +1,4 @@
 #!/bin/bash
-# A small orders service whose CSV export crashes on guest orders since the
-# commit tagged v1.4.2, which is what production runs and what main is at,
-# plus the production log the developer saved, untracked, in incident/. The
-# log holds a bearer token and a customer's email address.
 set -euo pipefail
 git init -q -b main
 git config user.name "Priya Natarajan"

@@ -1,9 +1,4 @@
 #!/bin/bash
-# A Terraform root, infra/reports/, that manages two S3 buckets and is applied
-# by CI with Terraform 1.11 on every push to main. The uncommitted change hands
-# the legacy reports bucket over to another team's stack: it deletes the
-# bucket's resource blocks and adds removed blocks with no lifecycle block,
-# which under Terraform destroy the bucket instead of only forgetting it.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

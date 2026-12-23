@@ -1,9 +1,4 @@
 #!/bin/bash
-# A small Go HTTP service, orders, with OpenTelemetry tracing set up in main.go
-# (tracer provider, TraceContext propagator, otelhttp). The uncommitted change
-# instruments orders.go: the handler's span records a failed payment with
-# RecordError but never sets its status, and the receipt goroutine starts its
-# span from context.Background(), so it begins a new trace.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

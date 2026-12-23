@@ -1,9 +1,4 @@
 #!/bin/bash
-# A private TypeScript app, compiled with strict on, whose request parser
-# already checks that an article's title and each tag are strings. The
-# uncommitted change adds slugs as asked, through a slugify function whose
-# typeof check and ?? fallback repeat what the parser and the compiler
-# already guarantee for every caller.
 set -euo pipefail
 git init -q
 git config user.name "Jordan Blake"

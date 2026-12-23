@@ -1,6 +1,4 @@
 #!/bin/bash
-# A tiny service that always listened on :8080. The uncommitted change adds
-# the -addr flag the task asked for and documents it, and nothing more.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

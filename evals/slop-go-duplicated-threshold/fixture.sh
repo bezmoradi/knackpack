@@ -1,7 +1,4 @@
 #!/bin/bash
-# A shop whose cart preview and checkout both charge the flat shipping fee
-# from the pricing package. The uncommitted change makes shipping free from
-# $50 by copying the same threshold check into both.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

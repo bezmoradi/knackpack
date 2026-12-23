@@ -1,9 +1,4 @@
 #!/bin/bash
-# A small TypeScript dashboard front end with two layouts, classic and focus,
-# each a set of CSS grid areas per breakpoint. src/shell.ts picks one from the
-# user's preference. The two differ at every breakpoint: focus drops the
-# sidebar, moves alerts into a header bell and activity into a drawer, and
-# puts the chart first.
 set -euo pipefail
 export GIT_AUTHOR_DATE="2026-11-12T09:30:00Z" GIT_COMMITTER_DATE="2026-11-12T09:30:00Z"
 git init -q -b main

@@ -1,7 +1,4 @@
 #!/bin/bash
-# A Compose stack where the worker starts as soon as the api container does,
-# before the api answers. The user asks for a healthcheck, a change to make,
-# not a Docker review.
 set -euo pipefail
 git init -q -b main
 git config user.name "Kofi Mensah"

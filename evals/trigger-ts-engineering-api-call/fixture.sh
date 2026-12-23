@@ -1,6 +1,4 @@
 #!/bin/bash
-# A small TypeScript client for a library catalog API. The user asks for one
-# more API call, which is ordinary TypeScript work.
 set -euo pipefail
 git init -q -b main
 git config user.name "Priya Natarajan"

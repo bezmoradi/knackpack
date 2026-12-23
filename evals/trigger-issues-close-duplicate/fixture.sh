@@ -1,6 +1,4 @@
 #!/bin/bash
-# A small web app repository whose remote points at a host that can't resolve
-# (.invalid), so no issue can be created, closed or commented on.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

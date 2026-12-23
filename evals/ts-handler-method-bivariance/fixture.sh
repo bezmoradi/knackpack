@@ -1,6 +1,4 @@
 #!/bin/bash
-# A café ordering kiosk with a shared list component, plus an uncommitted product
-# picker whose narrower onSelect handler type-checks only because of method-shorthand bivariance.
 set -euo pipefail
 git init -q -b main
 git config user.name "Hana Kobayashi"
@@ -108,7 +106,6 @@ TS
 git add -A
 git commit -q -m "Kiosk list component and language menu"
 
-# Uncommitted: the product picker, grouped into sections.
 cat > src/screens/productPicker.ts <<'TS'
 import type { Cart } from "../cart/cart.js";
 import { createList, type ListItem } from "../ui/List.js";

@@ -1,12 +1,4 @@
 #!/bin/bash
-# A Go payment-collection service with eleven months of history, and the code
-# health report someone saved at the 11th commit, in .notes/ (ignored by git).
-# That report has two findings: F1, nextAttempt in internal/dunning/retry.go,
-# a long, nested function; and F2, (*Scheduler).Plan in
-# internal/dunning/scheduler.go. The next commit split nextAttempt into one
-# small function per rule; Plan hasn't changed since the 11th commit.
-# Each commit writes every file at its step: a line ending in "#@N" exists from
-# step N on, and one ending in "#@N-M" from step N until step M.
 set -euo pipefail
 git init -q -b main
 git config user.name "Grace Mwangi"
@@ -14,7 +6,7 @@ git config user.email "grace@example.com"
 now=$(date +%s)
 mkdir -p cmd/collector internal/accounts internal/dunning .notes/code-health
 
-reveal() { # <step> <file>, the marked text on stdin
+reveal() {
 	awk -v k="$1" '
 	match($0, / +#@[0-9]+(-[0-9]+)?$/) {
 		m = substr($0, RSTART); sub(/^ +#@/, "", m); line = substr($0, 1, RSTART - 1)
@@ -24,12 +16,12 @@ reveal() { # <step> <file>, the marked text on stdin
 	{ print }' > "$2"
 }
 
-put() { # <step> <first step> <text> <file>
+put() {
 	[ "$1" -ge "$2" ] || return 0
 	printf '%s' "$3" | reveal "$1" "$4"
 }
 
-commit() { # <step> <days ago> <who> <message>
+commit() {
 	local ts=$((now - $2 * 86400 - 3600 * ($2 % 7))) name email
 	case $3 in
 	grace) name="Grace Mwangi" email=grace@example.com ;;

@@ -1,7 +1,4 @@
 #!/bin/bash
-# A billing service that publishes an InvoicePaid event as JSON with untagged
-# fields, documented for a consumer in another service, plus an uncommitted
-# rename of those fields to Go's initialism style, which changes the keys.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

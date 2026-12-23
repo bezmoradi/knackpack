@@ -4,7 +4,6 @@ git init -q
 git config user.name "Sam Rivera"
 git config user.email "sam@example.com"
 
-# Invoice pricing, before the bulk discount.
 cat > pricing.py <<'PY'
 def line_total(qty, unit_price_cents):
     """Price of one invoice line in cents."""
@@ -34,10 +33,6 @@ PY
 git add -A
 git commit -qm "Price invoices line by line"
 
-# The change under review adds a bulk discount. Its threshold test uses >,
-# so a line of exactly BULK_THRESHOLD units misses the discount its docstring
-# and constant promise. line_total divides by the constant 100, never by
-# (100 - discount_pct), so a 100% discount gives 0, not an error.
 git checkout -qb bulk-discount
 cat > pricing.py <<'PY'
 BULK_THRESHOLD = 10  # lines of this many units or more get the bulk discount

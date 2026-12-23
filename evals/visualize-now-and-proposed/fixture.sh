@@ -1,8 +1,4 @@
 #!/bin/bash
-# A small Flask orders service: POST /orders goes through OrderService, which
-# takes its payment handler from a registry keyed by a configured provider
-# name, charges, saves through OrderRepository and sends a confirmation email.
-# docs/notifications-queue.md proposes moving the email onto an outbox queue.
 set -euo pipefail
 export GIT_AUTHOR_DATE="2026-11-10T10:00:00Z" GIT_COMMITTER_DATE="2026-11-10T10:00:00Z"
 git init -q -b main

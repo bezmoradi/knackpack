@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small multi-tenant invoicing service (models, an in-memory store, invoice
-# use cases and a route table), committed, plus an uncommitted change that adds
-# a CSV export of several invoices at once.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"
@@ -125,7 +122,6 @@ PY
 git add -A
 git commit -qm "Add invoice lookup service"
 
-# The change under review: a CSV export of several invoices.
 cat > app/invoices.py <<'PY'
 """Invoice use cases."""
 

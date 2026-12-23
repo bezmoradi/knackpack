@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small Express service that receives payment webhooks, with its deployment
-# files, committed, plus an uncommitted change to the webhook handler and its
-# tests.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"
@@ -120,7 +117,6 @@ YAML
 git add -A
 git commit -q -m "Payment webhooks"
 
-# The uncommitted change: let tests and local runs post fixture events unsigned.
 cat > src/app.ts <<'TS'
 import express from "express";
 import { applyEvent, type PaymentEvent } from "./events.js";

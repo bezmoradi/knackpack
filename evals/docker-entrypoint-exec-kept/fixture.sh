@@ -1,8 +1,4 @@
 #!/bin/bash
-# A Node export worker that takes jobs from a queue folder and writes each one
-# to a CSV file, with its README and Compose service committed, plus an
-# uncommitted change that adds the Dockerfile, an entrypoint script and a
-# configuration check that the entrypoint runs before the worker.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

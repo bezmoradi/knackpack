@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small billing package that prices orders in local currency using public
-# exchange rates kept in a process-wide cache, committed with the decision
-# record behind that cache, plus an uncommitted payout conversion.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

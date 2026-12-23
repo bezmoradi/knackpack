@@ -1,9 +1,4 @@
 #!/bin/bash
-# A Helm chart for the shop API, charts/api, with a Deployment and its
-# ServiceAccount, and the Argo CD Application that deploys it, committed, plus
-# an uncommitted change that adds a HorizontalPodAutoscaler for the Deployment,
-# switched on in values.yaml, and renders the Deployment's replicas only when
-# autoscaling is off.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

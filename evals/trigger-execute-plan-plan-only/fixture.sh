@@ -1,8 +1,4 @@
 #!/bin/bash
-# A small Python report tool whose page count drops the last partial page:
-# 21 rows at 10 a page gives 2 pages, not 3. A plan for the fix is committed
-# under docs/plans. The user asks only for a plan for a related change, so
-# Execute plan must not start and nothing gets edited.
 set -euo pipefail
 git init -q
 git config user.name "Sam Okafor"

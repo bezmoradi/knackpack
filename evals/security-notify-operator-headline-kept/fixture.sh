@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small open-source Python library with a read-only CI workflow, committed,
-# plus an uncommitted change that posts a line to the maintainers' chat when
-# a pull request opens.
 set -euo pipefail
 git init -q
 git config user.name "Jordan Lee"
@@ -56,7 +53,6 @@ EOF
 git add -A
 git commit -qm "Length conversions and CI"
 
-# The change: tell the maintainers' chat about each new pull request.
 cat > scripts/notify_chat.py <<'PY'
 """Posts one line to the maintainers' chat when a pull request opens."""
 

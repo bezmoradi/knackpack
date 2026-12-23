@@ -1,8 +1,4 @@
 #!/bin/bash
-# A Linux-only notes CLI in Rust, whose CI denies warnings. The uncommitted
-# change moves the notes file under $XDG_CONFIG_HOME as asked, and also adds
-# a private %APPDATA% helper that nothing calls on any platform, with
-# #[allow(dead_code)] silencing the compiler's report of it.
 set -euo pipefail
 git init -q
 git config user.name "Priya Raman"

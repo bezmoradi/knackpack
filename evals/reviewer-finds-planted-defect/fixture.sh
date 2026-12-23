@@ -1,6 +1,4 @@
 #!/bin/bash
-# A small orders module whose reads check the caller's tenant, committed, plus
-# an uncommitted change that adds a status update without that check.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

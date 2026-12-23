@@ -1,6 +1,4 @@
 #!/bin/bash
-# A site header whose search box moves into a custom element with a shadow
-# root, labelled by an element in the page.
 set -euo pipefail
 git init -q -b main
 git config user.name "Robin Ellis"

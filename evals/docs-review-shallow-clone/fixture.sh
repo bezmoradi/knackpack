@@ -1,11 +1,4 @@
 #!/bin/bash
-# The same thumbnail service and history as docs-review-stale-readme, checked
-# out as a clone of depth 1, the way CI and quick checkouts often fetch: only
-# the newest commit (2026-10-20, "Add a health check") is present, and it looks
-# as if it added every file, the README included. The README still says
-# UPLOAD_BUCKET while the code reads STORAGE_BUCKET, but the history can't show
-# which changed last. The clone's remote, which pointed at the build folder, is
-# removed, so there's nothing to fetch from or push to.
 set -euo pipefail
 work=$PWD
 src=$(mktemp -d)
@@ -105,7 +98,6 @@ at 2026-10-20
 git commit -qm "Add a health check"
 unset GIT_AUTHOR_DATE GIT_COMMITTER_DATE
 
-# A file:// URL makes git honor --depth for a local clone.
 git clone -q --depth 1 "file://$src" "$src/shallow"
 cd "$work"
 cp -R "$src/shallow/." .

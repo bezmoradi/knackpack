@@ -1,7 +1,4 @@
 #!/bin/bash
-# A Go module where a scheduler decides what is due against an injected clock.
-# The only production implementation wraps time.Now; the tests inject a fake
-# so they can move time without sleeping.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

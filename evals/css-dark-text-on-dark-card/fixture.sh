@@ -1,6 +1,4 @@
 #!/bin/bash
-# A site whose semantic tokens switch for dark mode, plus an uncommitted promo
-# card that mixes a token background with a hard-coded text color.
 set -euo pipefail
 git init -q
 git config user.name "Robin Ellis"

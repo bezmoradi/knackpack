@@ -1,7 +1,4 @@
 #!/bin/bash
-# An async customer service built on SQLAlchemy's asyncio support: one async
-# engine and session maker, with per-entity loaders. The uncommitted change
-# adds a dashboard loader that fans the loaders out concurrently.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

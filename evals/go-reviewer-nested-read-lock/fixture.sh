@@ -1,7 +1,4 @@
 #!/bin/bash
-# A pricing service whose plan cache is guarded by a sync.RWMutex and refreshed
-# every minute, plus an uncommitted summary method that takes the read lock and
-# then calls Len, which takes it again.
 set -euo pipefail
 git init -q
 git config user.name "Sam Rivera"

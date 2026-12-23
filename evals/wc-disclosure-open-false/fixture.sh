@@ -1,6 +1,4 @@
 #!/bin/bash
-# A help center page, plus an uncommitted disclosure element whose boolean
-# property writes the string "false" into its attribute.
 set -euo pipefail
 git init -q -b main
 git config user.name "Robin Ellis"

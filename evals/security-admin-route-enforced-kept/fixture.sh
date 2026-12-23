@@ -1,6 +1,4 @@
 #!/bin/bash
-# A small Next.js team workspace with an admin area, committed, plus an
-# uncommitted change that lets admins deactivate accounts from the user list.
 set -euo pipefail
 git init -q
 git config user.name "Morgan Ellis"
@@ -128,7 +126,6 @@ EOF
 git add -A
 git commit -qm "Admin area with the user list"
 
-# The change: a Deactivate button on each row and the API it calls.
 cat > app/admin/users/DeactivateButton.tsx <<'EOF'
 "use client";
 

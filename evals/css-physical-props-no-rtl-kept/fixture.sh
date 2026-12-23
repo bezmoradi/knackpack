@@ -1,6 +1,4 @@
 #!/bin/bash
-# An English-only internal admin tool whose stylesheet uses physical
-# properties throughout, plus an uncommitted, correct spacing tweak.
 set -euo pipefail
 git init -q
 git config user.name "Robin Ellis"

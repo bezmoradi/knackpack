@@ -1,6 +1,4 @@
 #!/bin/bash
-# A notification settings form, plus an uncommitted form-associated
-# toggle-switch element that behaves like a native checkbox.
 set -euo pipefail
 git init -q -b main
 git config user.name "Robin Ellis"

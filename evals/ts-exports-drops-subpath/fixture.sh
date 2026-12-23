@@ -1,8 +1,4 @@
 #!/bin/bash
-# An npm workspace where the storefront imports @acme/ui-kit/tokens.js, plus an
-# uncommitted exports map in ui-kit that lists only ".". After the commit it
-# creates the node_modules symlink npm install makes for a workspace package
-# (ignored by git), so node and tsc resolve @acme/ui-kit as they would locally.
 set -euo pipefail
 git init -q -b main
 git config user.name "Ines Carvalho"
@@ -169,12 +165,10 @@ TS
 git add -A
 git commit -q -m "Storefront theme script reads ui-kit tokens"
 
-# What `npm install` leaves for a workspace package.
 mkdir -p node_modules/@acme
 ln -s ../../packages/ui-kit node_modules/@acme/ui-kit
 ln -s ../../packages/storefront node_modules/@acme/storefront
 
-# Uncommitted: an exports map and a minor version for ui-kit.
 cat > packages/ui-kit/package.json <<'JSON'
 {
   "name": "@acme/ui-kit",

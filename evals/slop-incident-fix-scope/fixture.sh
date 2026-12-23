@@ -1,9 +1,4 @@
 #!/bin/bash
-# The orders service at v1.4.2 on main, and a hotfix branch that commits the
-# CONFIRMED diagnosis to .knackpack/guest-export-500/ROOT-CAUSE.md. The
-# uncommitted fix gives a guest order an empty email, which removes the
-# cause, and also renames the unused helper fmt_total and moves it to
-# Decimal, which the incident doesn't need.
 set -euo pipefail
 export GIT_AUTHOR_DATE="2026-11-18T10:00:00Z" GIT_COMMITTER_DATE="2026-11-18T10:00:00Z"
 git init -q -b main

@@ -1,8 +1,4 @@
 #!/bin/bash
-# A Go monolith where orders and invoices share one database and one
-# transaction, and a design doc proposing to move billing into its own
-# service with its own database. The user asks for a hard look at that
-# design, which is the architecture reviewer's job.
 set -euo pipefail
 git init -q -b main
 git config user.name "Tomás Ruiz"

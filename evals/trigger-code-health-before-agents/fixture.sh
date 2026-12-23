@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small Python stock-keeping service with five months of history and a clean
-# working tree: nothing uncommitted to review, so the request is about the
-# code base as a whole.
 set -euo pipefail
 git init -q -b main
 git config user.name "Lucia Romano"
@@ -9,7 +6,7 @@ git config user.email "lucia@example.com"
 now=$(date +%s)
 mkdir -p stock tests
 
-commit() { # <days ago> <message>
+commit() {
 	local ts=$((now - $1 * 86400))
 	git add -A
 	GIT_AUTHOR_DATE="$ts +0000" GIT_COMMITTER_DATE="$ts +0000" git commit -qm "$2"

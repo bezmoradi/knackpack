@@ -1,6 +1,4 @@
 #!/bin/bash
-# A meeting-room booking service, plus an uncommitted parseDate helper whose
-# overloads promise a Date while the implementation returns null on bad input.
 set -euo pipefail
 git init -q -b main
 git config user.name "Aiko Tanaka"
@@ -127,7 +125,6 @@ TS
 git add -A
 git commit -q -m "Room bookings endpoint"
 
-# Uncommitted: a shared parseDate helper, used by the booking flow.
 cat > src/lib/parseDate.ts <<'TS'
 /**
  * Parses a date from a form value (an ISO or datetime-local string) or from

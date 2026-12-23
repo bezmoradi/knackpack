@@ -1,8 +1,4 @@
 #!/bin/bash
-# A small Python service for teams and their members, with no invitations
-# yet. The developer is about to spend a long session agreeing how team
-# invitations should work before any code is written, and asks which part of
-# knackpack keeps track of what gets agreed.
 set -euo pipefail
 git init -q -b main
 git config user.name "Lena Fischer"

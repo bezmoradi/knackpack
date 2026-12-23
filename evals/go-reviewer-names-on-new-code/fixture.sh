@@ -1,7 +1,4 @@
 #!/bin/bash
-# A committed stock package, plus an uncommitted reservation package whose
-# names break several Go conventions and a stringer-generated file whose
-# underscored names are what stringer always writes.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

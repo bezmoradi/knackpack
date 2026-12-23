@@ -1,7 +1,4 @@
 #!/bin/bash
-# A team task board whose root SECURITY.md only says how to report
-# vulnerabilities, committed, plus an uncommitted change that lets project
-# members be removed.
 set -euo pipefail
 git init -q
 git config user.name "Jordan Lee"
@@ -122,7 +119,6 @@ PY
 git add -A
 git commit -qm "Add project members API"
 
-# The change under review: removing a member from a project.
 cat >> board/members.py <<'PY'
 
 

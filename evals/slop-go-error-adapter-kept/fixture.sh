@@ -1,7 +1,4 @@
 #!/bin/bash
-# A shop service that served orders from an in-memory map. The uncommitted
-# change loads them from the ledger service through a small adapter that
-# translates the ledger's 404 into the error the handler maps to a 404.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

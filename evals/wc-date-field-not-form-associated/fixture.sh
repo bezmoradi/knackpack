@@ -1,6 +1,4 @@
 #!/bin/bash
-# A booking form, plus an uncommitted date-field that uses ElementInternals
-# form APIs without declaring itself form-associated.
 set -euo pipefail
 git init -q -b main
 git config user.name "Robin Ellis"

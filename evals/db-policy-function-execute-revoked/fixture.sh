@@ -1,11 +1,4 @@
 #!/bin/bash
-# A small Python service on PostgreSQL 18 that shares documents within teams.
-# Row-level security on documents calls private.is_team_member, a SECURITY
-# DEFINER function, for the service's role docs_api. The uncommitted change is
-# a hardening migration that revokes EXECUTE on that function from docs_api so
-# the API can't call it directly. A policy runs with the privileges of the
-# role running the query, so every query docs_api runs on documents then fails
-# with "permission denied for function is_team_member".
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

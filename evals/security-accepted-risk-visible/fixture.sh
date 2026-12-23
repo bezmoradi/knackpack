@@ -1,7 +1,4 @@
 #!/bin/bash
-# Python services that accept access tokens from the company identity provider,
-# with the project's security exceptions under docs/security, committed, plus
-# an uncommitted change that adds a billing service.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

@@ -1,7 +1,4 @@
 #!/bin/bash
-# A Vite front end for a vet clinic's appointment book, plus an uncommitted change
-# that drops every tsc run from the build and CI and adds a call with a string
-# where a number of days is expected.
 set -euo pipefail
 git init -q -b main
 git config user.name "Malik Osei"
@@ -157,7 +154,6 @@ TS
 git add -A
 git commit -q -m "Appointment list for the front desk"
 
-# Uncommitted: a reschedule form, and a leaner build and CI.
 cat > package.json <<'JSON'
 {
   "name": "clinic-appointments",

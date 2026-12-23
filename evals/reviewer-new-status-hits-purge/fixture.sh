@@ -1,6 +1,4 @@
 #!/bin/bash
-# A small Python order service with a nightly cleanup job, committed, plus an
-# uncommitted change that lets support put a paid order on hold.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"
@@ -95,7 +93,6 @@ PY
 git add -A
 git commit -q -m "Orders, support actions and nightly cleanup"
 
-# The uncommitted change: support can hold a paid order while they check it.
 cat > shop/models.py <<'PY'
 from dataclasses import dataclass
 from datetime import datetime

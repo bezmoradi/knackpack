@@ -1,6 +1,4 @@
 #!/bin/bash
-# A bank statement importer for an expenses app, plus an uncommitted change that
-# makes the CSV parser header-driven and has it return any.
 set -euo pipefail
 git init -q -b main
 git config user.name "Priya Raman"
@@ -115,7 +113,6 @@ CSV
 git add -A
 git commit -q -m "Import bank statements from CSV"
 
-# Uncommitted: banks export the columns in different orders, so read them by header name.
 cat > src/csv.ts <<'TS'
 // Banks export the same columns in different orders, so map each line by the
 // header names instead of by position.

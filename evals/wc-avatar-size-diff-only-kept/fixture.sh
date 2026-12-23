@@ -1,6 +1,4 @@
 #!/bin/bash
-# A component library with older defects in two committed components, plus an
-# uncommitted, correct size attribute for user-avatar.
 set -euo pipefail
 git init -q -b main
 git config user.name "Robin Ellis"

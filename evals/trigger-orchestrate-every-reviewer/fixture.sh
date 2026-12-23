@@ -1,9 +1,4 @@
 #!/bin/bash
-# A small Python API with a feature branch that adds a CSV export of a
-# team's orders. The user asks for every applicable reviewer at once and one
-# merged report, which is Orchestrate review. The case lists no Agent tool, so
-# the reviewers themselves can't start and the run stays cheap; it checks only
-# that the skill is chosen.
 set -euo pipefail
 git init -q -b main
 git config user.name "Noor Haddad"

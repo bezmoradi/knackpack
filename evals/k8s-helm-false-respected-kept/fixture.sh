@@ -1,8 +1,4 @@
 #!/bin/bash
-# A Helm chart for the shop API, charts/api, with a Deployment and its
-# ServiceAccount, committed, plus an uncommitted change that adds a
-# serviceAccount.automount value for the pods' Kubernetes API token, production
-# values in values-prod.yaml and a README line on what production pods mount.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

@@ -1,6 +1,4 @@
 #!/bin/bash
-# A dependency-free published component package, plus an uncommitted badge
-# written with Lit.
 set -euo pipefail
 git init -q -b main
 git config user.name "Robin Ellis"

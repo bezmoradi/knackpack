@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small TypeScript pricing module that fails tsc under strict mode with
-# "'perSeat' is possibly 'undefined'". The user asks for a proper fix, which is
-# TypeScript engineering, not a TypeScript review.
 set -euo pipefail
 git init -q -b main
 git config user.name "Priya Natarajan"

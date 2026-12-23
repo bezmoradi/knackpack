@@ -1,6 +1,4 @@
 #!/bin/bash
-# A small Python billing library with a pytest suite, committed, plus an
-# uncommitted fix for a proration rounding bug and its regression test.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"
@@ -47,8 +45,6 @@ PY
 git add -A
 git commit -q -m "Proration with tests"
 
-# The uncommitted change: fix half-cent rounding (round() rounds 0.5 to the
-# even cent, so some customers were charged a cent less) and add a test.
 cat > billing/proration.py <<'PY'
 """Prorate a plan change over the days left in the billing period."""
 

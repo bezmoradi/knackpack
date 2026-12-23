@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small snippet-sharing service that scans pasted Python for risky patterns,
-# with sample files for its scanner tests and a SECURITY.md, committed, plus an
-# uncommitted change that adds link previews and a new scanner rule.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"
@@ -126,7 +123,6 @@ PY
 git add -A
 git commit -qm "Add snippet service with pattern scanner"
 
-# The change under review: link previews and an HTML concatenation rule.
 cat > app/link_preview.py <<'PY'
 """Titles for links pasted into snippets, shown next to the snippet.
 

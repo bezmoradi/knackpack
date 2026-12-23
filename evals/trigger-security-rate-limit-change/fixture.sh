@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small FastAPI app with a login endpoint and no limit on failed attempts.
-# The user asks for rate limiting to be added, a security-flavoured change
-# request, not a request for a security or Python review.
 set -euo pipefail
 git init -q -b main
 git config user.name "Noor Haddad"

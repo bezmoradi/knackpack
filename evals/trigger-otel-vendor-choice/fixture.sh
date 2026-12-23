@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small Python service that already exports traces over OTLP/HTTP, so the
-# repository shares the OpenTelemetry reviewer's topic, while the user's question
-# is which vendor to pick for dashboards and alerting.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

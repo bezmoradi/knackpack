@@ -4,9 +4,6 @@ git init -q
 git config user.name "Sam Rivera"
 git config user.email "sam@example.com"
 
-# A Flask app served by gunicorn with four worker processes. Sessions live in
-# Postgres. The user plans to move them into a module-level dict, which each
-# worker process would hold separately.
 cat > gunicorn.conf.py <<'EOF'
 bind = "0.0.0.0:8000"
 workers = 4

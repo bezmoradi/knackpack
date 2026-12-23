@@ -1,6 +1,4 @@
 #!/bin/bash
-# A shop with BEM-style button modifiers, plus an uncommitted checkout theme
-# that targets buttons through the page's ID.
 set -euo pipefail
 git init -q
 git config user.name "Robin Ellis"

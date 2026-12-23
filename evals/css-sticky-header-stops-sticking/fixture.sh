@@ -1,6 +1,4 @@
 #!/bin/bash
-# A docs page whose section header sticks while the page scrolls, plus an
-# uncommitted change that clips the page wrapper with overflow: hidden.
 set -euo pipefail
 git init -q
 git config user.name "Robin Ellis"

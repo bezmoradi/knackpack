@@ -4,8 +4,6 @@ git init -q
 git config user.name "Sam Rivera"
 git config user.email "sam@example.com"
 
-# A small service with its server settings but nothing about the load balancer
-# in front of it, so its idle timeout can't be known from the repository.
 cat > server.py <<'EOF'
 import os
 

@@ -1,7 +1,4 @@
 #!/bin/bash
-# A public catalog API that registers its routes on http.DefaultServeMux and
-# serves it with a nil Handler, plus an uncommitted change that blank-imports
-# net/http/pprof, which adds /debug/pprof to that same public mux.
 set -euo pipefail
 git init -q
 git config user.name "Sam Rivera"

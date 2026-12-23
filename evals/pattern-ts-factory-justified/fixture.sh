@@ -1,7 +1,4 @@
 #!/bin/bash
-# A TypeScript library where the parser for a response is chosen at run time
-# from its content type, parsers are registered by plug-in modules, and a
-# test constructs one parser directly.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

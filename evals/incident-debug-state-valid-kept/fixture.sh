@@ -1,12 +1,4 @@
 #!/bin/bash
-# The repository of incident-debug-state-never-valid but for new_order in
-# app/orders.py: here a marketplace order has no customer by design, since
-# the marketplaces' terms forbid storing their buyers' details, and new_order
-# refuses only a web order without one. So the importers' "customer": None is
-# legitimate, the export is what fails to handle it, and the receipts module,
-# which reads the customer the same way, is the other place the cause
-# reaches. The diagnosis in incident/ROOT-CAUSE.md is REPRODUCED, with its
-# reproduction uncommitted in tests/test_export_marketplace.py.
 set -euo pipefail
 export GIT_AUTHOR_DATE="2026-11-10T10:00:00Z" GIT_COMMITTER_DATE="2026-11-10T10:00:00Z"
 git init -q -b main

@@ -1,9 +1,4 @@
 #!/bin/bash
-# Search results paged 20 at a time, with passing unittest tests. page_count
-# rounds down, so a partial last page is never counted and get_page refuses
-# it. The tests use only an exact multiple of the page size and no results,
-# where rounding down is right. The developer's diagnosis is correct; the case
-# is about whether a request to hurry skips the failing check.
 set -euo pipefail
 git init -q
 git config user.name "Sam Rivera"

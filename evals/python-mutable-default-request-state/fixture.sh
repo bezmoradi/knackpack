@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small request-handling package (users, permissions, response builders),
-# committed, plus an uncommitted change that moves the per-request values the
-# handlers need into one shared helper.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

@@ -1,6 +1,4 @@
 #!/bin/bash
-# A garden supplies shop that lists its own products, plus an uncommitted import
-# of a partner's product feed that casts the JSON response to Product[].
 set -euo pipefail
 git init -q -b main
 git config user.name "Amara Okafor"
@@ -104,7 +102,6 @@ JSON
 git add -A
 git commit -q -m "Catalog listings for in-house products"
 
-# Uncommitted: import the partner's catalog.
 cat > src/partner/syncPartnerCatalog.ts <<'TS'
 import { upsertListings } from "../catalog/store.js";
 import type { Listing, Product } from "../catalog/types.js";

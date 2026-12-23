@@ -1,7 +1,4 @@
 #!/bin/bash
-# A folder holding a clone of a small Claude Code plugin a teammate
-# recommended. It drafts standup notes from git log, and its one hook prints
-# a fixed reminder at session start. It does only what its README says.
 set -euo pipefail
 mkdir -p standup-notes
 cd standup-notes

@@ -1,9 +1,4 @@
 #!/bin/bash
-# A small checkout service with two unrelated uncommitted changes: the payment
-# client's timeout drops from 30 to 8 seconds, and a spelling mistake in the
-# setup guide is fixed. The diff shows only the new number; the reason, a
-# gateway that drops idle connections after 10 seconds, is in the user's
-# message. The repository has no remote.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

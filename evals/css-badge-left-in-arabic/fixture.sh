@@ -1,6 +1,4 @@
 #!/bin/bash
-# A messaging app that ships right-to-left locales, plus an uncommitted unread
-# badge styled with physical properties.
 set -euo pipefail
 git init -q
 git config user.name "Robin Ellis"

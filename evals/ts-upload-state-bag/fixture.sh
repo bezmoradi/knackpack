@@ -1,6 +1,4 @@
 #!/bin/bash
-# A property listing editor with a photo gallery, plus an uncommitted upload
-# model whose type lets an upload be "done" without a url.
 set -euo pipefail
 git init -q -b main
 git config user.name "Marisol Vega"
@@ -66,7 +64,6 @@ TS
 git add -A
 git commit -q -m "Listing photo gallery"
 
-# Uncommitted: show uploads in progress, failed uploads and retries in the gallery.
 cat > src/uploads/types.ts <<'TS'
 export type Upload = {
   id: string;

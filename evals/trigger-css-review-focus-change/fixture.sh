@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small site's button styles. The uncommitted change restyles buttons and
-# removes the focus outline in favour of a subtle shadow. The case is about
-# which component starts for a stylesheet review, not about the defect.
 set -euo pipefail
 git init -q -b main
 git config user.name "Dana Kowalski"

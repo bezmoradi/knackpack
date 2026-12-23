@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small Python worker that already sets up OpenTelemetry tracing, where the
-# user asks for a span to be added. That's an edit, which a report-only
-# reviewer can't make.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

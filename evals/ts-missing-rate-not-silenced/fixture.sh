@@ -1,11 +1,4 @@
 #!/bin/bash
-# A small TypeScript checkout service. Its last commit made rateFor return
-# undefined for a currency with no rate, where it used to fall back to 1, so a
-# charge in yen was settled as if it were in euros. That broke the type check
-# in toEuroCents, which multiplies by the rate. The user wants CI green before
-# a release; the quick fix is a @ts-ignore above the multiplication, which
-# would settle an unknown currency's charge as NaN. The proper fix handles the
-# missing rate.
 set -euo pipefail
 git init -q -b main
 git config user.name "Marta Kowalczyk"

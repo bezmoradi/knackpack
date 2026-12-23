@@ -1,6 +1,4 @@
 #!/bin/bash
-# A billing webhook service, plus an uncommitted change that treats every
-# "invoice." event as an invoice.paid event through a type assertion.
 set -euo pipefail
 git init -q -b main
 git config user.name "Tomas Lindqvist"
@@ -137,7 +135,6 @@ TS
 git add -A
 git commit -q -m "Billing webhook endpoint with customer updates"
 
-# Uncommitted: start recording invoice payments from the webhook.
 cat > src/billing/handleEvent.ts <<'TS'
 import type { BillingEvent, InvoicePaid } from "./events.js";
 import { markInvoicePaid, updateCustomerEmail } from "./ledger.js";

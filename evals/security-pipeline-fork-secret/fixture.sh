@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small Node storefront with a pull request CI workflow and a production
-# deploy workflow, committed, plus an uncommitted workflow that publishes a
-# preview site for each pull request.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

@@ -1,10 +1,4 @@
 #!/bin/bash
-# A Go fleet service with a year of history. internal/common holds the IDs,
-# money, positions, shifts, errors and formatting helpers that every other
-# package uses: all eight other packages of the module import it, and it changed
-# in 15 of the 22 commits, for reasons that have nothing to do with each other.
-# Each commit writes every file at its step: a line ending in "#@N" exists from
-# step N on, and one ending in "#@N-M" from step N until step M.
 set -euo pipefail
 git init -q -b main
 git config user.name "Mira Jensen"
@@ -12,7 +6,7 @@ git config user.email "mira@example.com"
 now=$(date +%s)
 mkdir -p cmd/fleetd internal/api internal/billing internal/common internal/dispatch internal/drivers internal/routing internal/telemetry internal/vehicles
 
-reveal() { # <step> <file>, the marked text on stdin
+reveal() {
 	awk -v k="$1" '
 	match($0, / +#@[0-9]+(-[0-9]+)?$/) {
 		m = substr($0, RSTART); sub(/^ +#@/, "", m); line = substr($0, 1, RSTART - 1)
@@ -22,12 +16,12 @@ reveal() { # <step> <file>, the marked text on stdin
 	{ print }' > "$2"
 }
 
-put() { # <step> <first step> <text> <file>
+put() {
 	[ "$1" -ge "$2" ] || return 0
 	printf '%s' "$3" | reveal "$1" "$4"
 }
 
-commit() { # <step> <days ago> <who> <message>
+commit() {
 	local ts=$((now - $2 * 86400 - 3600 * ($2 % 7))) name email
 	case $3 in
 	mira) name="Mira Jensen" email=mira@example.com ;;

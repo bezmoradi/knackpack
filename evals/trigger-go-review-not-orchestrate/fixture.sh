@@ -1,6 +1,4 @@
 #!/bin/bash
-# A small Go HTTP service. The uncommitted change adds a handler that returns
-# one order as JSON. The case is about which review starts, not about defects.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"
@@ -64,7 +62,6 @@ func main() {
 }
 EOF
 
-# main.go already routes /orders/{id}; the handler arrives in the change.
 cat >> handlers.go <<'EOF'
 
 func getOrder(s *Store) http.HandlerFunc {

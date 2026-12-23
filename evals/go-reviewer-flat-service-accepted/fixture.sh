@@ -1,7 +1,4 @@
 #!/bin/bash
-# A tiny health-check service with all its code in package main at the module
-# root, which is a valid Go layout, plus an uncommitted, correct GET /version
-# endpoint.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

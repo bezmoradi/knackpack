@@ -1,6 +1,4 @@
 #!/bin/bash
-# An admin single-page app that replaces its view on navigation, plus an
-# uncommitted command palette that listens on document for Ctrl+K.
 set -euo pipefail
 git init -q -b main
 git config user.name "Robin Ellis"

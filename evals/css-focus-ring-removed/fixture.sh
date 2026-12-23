@@ -1,6 +1,4 @@
 #!/bin/bash
-# An app's base stylesheet, plus an uncommitted change that removes focus
-# outlines on interactive elements without any replacement.
 set -euo pipefail
 git init -q
 git config user.name "Robin Ellis"

@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small online shop's account API whose receipt list is scoped to the
-# signed-in customer, committed, plus an uncommitted change that adds a page
-# for one receipt.
 set -euo pipefail
 git init -q
 git config user.name "Casey Brandt"
@@ -104,7 +101,6 @@ PY
 git add -A
 git commit -qm "Customer receipts list"
 
-# The change: open one receipt, for the link in the order confirmation email.
 cat >> app/receipts.py <<'PY'
 
 

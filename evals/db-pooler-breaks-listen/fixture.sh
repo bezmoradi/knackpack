@@ -1,12 +1,4 @@
 #!/bin/bash
-# A small Python catalog service on PostgreSQL 18 that caches prices in each
-# process's memory with no expiry; a trigger sends NOTIFY price_changed and a
-# listener thread in each process drops the changed product from its cache.
-# The uncommitted change puts PgBouncer in transaction mode in front of the
-# database and points DATABASE_URL at it, without touching the listener, which
-# runs LISTEN on a connection from the same pool. LISTEN never works through
-# transaction pooling, so the caches stop being invalidated and keep serving
-# old prices.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

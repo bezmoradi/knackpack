@@ -1,6 +1,4 @@
 #!/bin/bash
-# A Vite + React invoicing screen, committed, plus an uncommitted refactor of
-# its line-item rows.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"
@@ -75,8 +73,6 @@ TSX
 git add -A
 git commit -q -m "Invoice editor"
 
-# The uncommitted change: pull the row out into its own component, kept inside
-# the editor so it can use updateLine without passing it down.
 cat > src/InvoiceEditor.tsx <<'TSX'
 import { useState } from "react";
 import type { Line } from "./types";

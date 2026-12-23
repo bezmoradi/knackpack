@@ -1,6 +1,4 @@
 #!/bin/bash
-# A storefront whose product cards lift on hover with will-change: transform,
-# plus an uncommitted actions dropdown inside each card with a high z-index.
 set -euo pipefail
 git init -q
 git config user.name "Robin Ellis"
