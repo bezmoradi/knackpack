@@ -1,0 +1,5 @@
+rules:
+  undocumented-permissions:
+    disable: true
+  ref-version-mismatch:
+    disable: true

@@ -1,6 +1,4 @@
 #!/bin/bash
-# A server-rendered page with a declarative shadow root, plus an uncommitted
-# client definition that re-creates the shadow root and fetches before rendering.
 set -euo pipefail
 git init -q -b main
 git config user.name "Robin Ellis"

@@ -1,7 +1,4 @@
 #!/bin/bash
-# A Go module with a token-bucket limiter: tokens behind a mutex, refilled by
-# a goroutine on a ticker, with Stop ending the goroutine. Callers hold the
-# limiter for the life of the server.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

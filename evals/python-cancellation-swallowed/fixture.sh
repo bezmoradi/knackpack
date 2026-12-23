@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small asyncio queue worker that reads jobs from a broker connection into a
-# queue and processes them until shutdown, committed, plus an uncommitted
-# change to how the consumer loop handles a failing message.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

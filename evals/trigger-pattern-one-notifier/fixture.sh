@@ -1,8 +1,4 @@
 #!/bin/bash
-# A Go service with a Notifier interface that only EmailNotifier implements.
-# The user asks whether that one interface earns its keep, which is the
-# design pattern reviewer's question, not a slop check of a whole change or
-# an architecture review.
 set -euo pipefail
 git init -q -b main
 git config user.name "Tomás Ruiz"

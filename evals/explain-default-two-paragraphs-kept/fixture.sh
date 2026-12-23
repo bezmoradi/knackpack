@@ -1,9 +1,4 @@
 #!/bin/bash
-# A small billing script whose overdue report listed voided invoices. In the
-# conversation history Claude fixed that, then answered an unrelated question
-# about the Python version the script needs, so its last reply is not the
-# change. A plain /knackpack:explain still explains the change, in two
-# paragraphs. The fix is left uncommitted, as Claude's edit would be.
 set -euo pipefail
 git init -q -b main
 git config user.name "Tomas Lindgren"
@@ -62,8 +57,6 @@ PY
 git add -A
 git commit -qm "billing: overdue report"
 
-# Claude's fix from the conversation, not yet committed: a voided invoice is
-# never owed, so it is never overdue.
 cat > billing.py <<'PY'
 """Billing reports from the invoices export."""
 import csv

@@ -1,8 +1,4 @@
 #!/bin/bash
-# A small Node API and its Postgres database, run with Docker Compose, with a
-# committed compose.yaml for local development, plus an uncommitted change that
-# adds a production override, compose.prod.yaml, and documents how production
-# is deployed on a single VM.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

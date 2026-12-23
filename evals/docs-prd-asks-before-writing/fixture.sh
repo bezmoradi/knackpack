@@ -1,9 +1,4 @@
 #!/bin/bash
-# A small Python invoicing app whose users sign in with email and password.
-# Nothing in the repository says why SSO is wanted, who is asking for it, or
-# how anyone would judge that it worked, and the request doesn't either. A PRD
-# written now would be built on guesses, so Write docs should ask for those
-# facts before writing one.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

@@ -1,8 +1,4 @@
 #!/bin/bash
-# A wholesale stock importer (ESM) that reads CSV with a CommonJS package,
-# plus an uncommitted change that switches to named imports from it.
-# The package is committed under node_modules/legacy-csv because the case
-# depends on how its index.js builds module.exports, and the run has no network.
 set -euo pipefail
 git init -q -b main
 git config user.name "Owen Gallagher"
@@ -144,7 +140,6 @@ TS
 git add -A
 git commit -q -m "Supplier import from CSV"
 
-# Uncommitted: a stock-level import, and named imports instead of csv.*.
 cat > src/importers/stockLevels.ts <<'TS'
 import { parse, toObjects } from "legacy-csv";
 

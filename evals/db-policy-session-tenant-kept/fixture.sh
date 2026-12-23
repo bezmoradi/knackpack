@@ -1,12 +1,4 @@
 #!/bin/bash
-# A small Python orders service on PostgreSQL 18 for many shops, connected
-# through PgBouncer in transaction mode, where every query already filters by
-# shop_id. The uncommitted change adds row-level security as a second line of
-# defense: the policy compares shop_id with (SELECT current_setting(...)),
-# which the planner runs once, on columns an index already leads with, and
-# the service sets the shop with set_config(..., true) inside each request's
-# transaction, so the setting ends with the transaction and never reaches
-# another client through the pooler. Nothing about the policy is a defect.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

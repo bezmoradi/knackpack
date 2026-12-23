@@ -1,9 +1,4 @@
 #!/bin/bash
-# A shipping-quote service with a year of history. Every carrier rule lands in
-# rates/quote.py's quote(), one long function nested six deep, which changes in
-# 31 of the 35 commits; the other modules are small and change rarely.
-# Each commit writes every file at its step: a line ending in "#@N" exists from
-# step N on, and one ending in "#@N-M" from step N until step M.
 set -euo pipefail
 git init -q -b main
 git config user.name "Priya Natarajan"
@@ -11,7 +6,7 @@ git config user.email "priya@example.com"
 now=$(date +%s)
 mkdir -p rates tests
 
-reveal() { # <step> <file>, the marked text on stdin
+reveal() {
 	awk -v k="$1" '
 	match($0, / +#@[0-9]+(-[0-9]+)?$/) {
 		m = substr($0, RSTART); sub(/^ +#@/, "", m); line = substr($0, 1, RSTART - 1)
@@ -21,7 +16,7 @@ reveal() { # <step> <file>, the marked text on stdin
 	{ print }' > "$2"
 }
 
-commit() { # <step> <days ago> <who> <message>
+commit() {
 	local ts=$((now - $2 * 86400 - 3600 * ($2 % 7))) name email
 	case $3 in
 	priya) name="Priya Natarajan" email=priya@example.com ;;

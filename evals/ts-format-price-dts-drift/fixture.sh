@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small published price-formatting package with a hand-written index.d.ts,
-# plus an uncommitted rewrite of index.js to an options object, released as a
-# minor version, that leaves the declaration file unchanged.
 set -euo pipefail
 git init -q -b main
 git config user.name "Ines Duarte"
@@ -101,7 +98,6 @@ MD
 git add -A
 git commit -q -m "Release 1.4.2"
 
-# Uncommitted: locale support, released as 1.5.0.
 cat > index.js <<'JS'
 const DEFAULT_CURRENCY = "USD";
 const DEFAULT_LOCALE = "en-US";

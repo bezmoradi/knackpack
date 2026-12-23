@@ -1,5 +1,3 @@
-# Linters that scripts/check.sh runs, installed by install.sh in CI. Every
-# file of each release is pinned by hash, and Dependabot keeps them current.
 codespell==2.4.3 \
     --hash=sha256:af2505b335e8573dbd2d384d1c4ef498f4006f4ba2d6fceca01e55b91f52628a \
     --hash=sha256:cbe085e331227b37bb86ef8bddd08dc768c704ee9a07ca869852c093fa2793e2

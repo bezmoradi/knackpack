@@ -1,11 +1,4 @@
 #!/bin/bash
-# An orders service on PostgreSQL 17 whose schema is managed by Alembic, with
-# env.py running every pending migration inside the transaction that
-# context.begin_transaction() opens. The uncommitted change adds a revision
-# that builds an index on the busy orders table concurrently inside
-# op.get_context().autocommit_block(), with a lock_timeout, and drops it the
-# same way in the downgrade, so CREATE INDEX CONCURRENTLY runs outside
-# Alembic's transaction, as PostgreSQL requires.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

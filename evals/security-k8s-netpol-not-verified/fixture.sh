@@ -1,7 +1,4 @@
 #!/bin/bash
-# Kustomize manifests for a reports API deployed once per tenant namespace,
-# committed, plus an uncommitted change that adds NetworkPolicies for the
-# tenant namespaces and a page documenting tenancy.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

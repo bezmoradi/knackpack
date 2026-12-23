@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small component library with one custom element, <copy-button>, which
-# copies its value attribute to the clipboard. The user asks for a new
-# attribute, which is Web Components engineering, not a review.
 set -euo pipefail
 git init -q -b main
 git config user.name "Lena Fischer"

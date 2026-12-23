@@ -1,8 +1,4 @@
 #!/bin/bash
-# A small back-office web app repository with a GitHub bug form that asks for
-# expected and actual behavior. Its remote points at a host that can't resolve
-# (.invalid), so nothing can be published. Nothing is uncommitted; the user only
-# asks for a ticket to be written.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

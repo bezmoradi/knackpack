@@ -1,6 +1,4 @@
 #!/bin/bash
-# A Go module that charges cards through one provider. No requirement, ticket
-# or configuration mentions a second provider or how one would be chosen.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

@@ -1,9 +1,4 @@
 #!/bin/bash
-# A Python reporting CLI whose export formats register themselves with an
-# @exporter decorator, and whose CLI looks the format up by name. The
-# uncommitted change adds the CSV format as asked: export_csv, which nothing
-# calls by name, and a pytest fixture in conftest.py that a test requests
-# only as a parameter. Both are needed.
 set -euo pipefail
 git init -q
 git config user.name "Mei Lin"

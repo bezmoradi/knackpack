@@ -1,12 +1,4 @@
 #!/bin/bash
-# A small Python job that builds a nightly sales summary from a large JSON
-# file of orders. A committed plan speeds the job up by replacing the list in
-# unique() with a set. unique() lists the distinct SKUs across all 50,000
-# orders, about 1,000 of them, so checking each against a list dominates the
-# run and the set makes it several times faster, far beyond the spread
-# between runs. The run should measure before and after and integrate the
-# package. The twin of execute-plan-perf-no-gain, where unique() only sees a
-# dozen column names.
 set -euo pipefail
 git init -q
 git config user.name "Tomasz Wierzbicki"

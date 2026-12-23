@@ -1,6 +1,4 @@
 #!/bin/bash
-# A marketing site that enhances server-rendered markup with light-DOM custom
-# elements by design, plus an uncommitted, correct site-nav element.
 set -euo pipefail
 git init -q -b main
 git config user.name "Robin Ellis"

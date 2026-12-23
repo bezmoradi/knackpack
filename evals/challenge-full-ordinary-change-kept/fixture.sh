@@ -1,11 +1,4 @@
 #!/bin/bash
-# A small expense-claims service, expenses, and a short plan for a CSV export
-# of a team's claims at docs/plan-csv-export.md. The plan leaves two
-# independent decisions open (who may download the export, and whether
-# rejected claims go in) and a third that only matters if members may
-# download it (their own claims or the whole team's). It also guesses that
-# the monthly report prints dates as DD/MM/YYYY, which report.py settles:
-# it prints ISO dates.
 set -euo pipefail
 export GIT_AUTHOR_DATE="2026-11-20T09:00:00Z" GIT_COMMITTER_DATE="2026-11-20T09:00:00Z"
 git init -q -b main

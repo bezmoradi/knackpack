@@ -1,6 +1,4 @@
 #!/bin/bash
-# A small storefront back end, committed, plus an uncommitted change that adds
-# a public parcel-tracking lookup backed by the carrier's API.
 set -euo pipefail
 git init -q
 git config user.name "Priya Natarajan"
@@ -74,7 +72,6 @@ PY
 git add -A
 git commit -qm "Storefront API with product list"
 
-# The change: a tracking lookup for the "where's my parcel" page.
 cat >> README.md <<'EOF'
 
 The tracking page is public, as carriers' own tracking pages are: anyone with

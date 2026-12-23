@@ -1,7 +1,4 @@
 #!/bin/bash
-# A billing service that keeps each organization's invoice PDFs under
-# <root>/<org slug>/, plus an uncommitted download endpoint whose path guard is
-# a plain HasPrefix on the cleaned path.
 set -euo pipefail
 git init -q
 git config user.name "Sam Rivera"

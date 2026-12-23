@@ -1,8 +1,4 @@
 #!/bin/bash
-# A business with invoices and equipment rentals. The uncommitted change adds
-# a rental late fee whose arithmetic resembles the invoice late fee; the
-# repository's policy notes say the two are set by different teams and change
-# independently.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

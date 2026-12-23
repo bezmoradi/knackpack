@@ -1,33 +1,4 @@
 #!/bin/sh
-# Commits one document that a knackpack skill (challenge-requirements,
-# plan-implementation, debug-incident or incident-review) wrote into the
-# repository because KNACKPACK_DOCS=repo asked for it, so a tool that reads
-# the committed documents, such as a push gate, can read it from git:
-#
-#   sh scripts/commit-docs.sh .knackpack/<task>/REQUIREMENTS.md
-#   sh scripts/commit-docs.sh .knackpack/<task>/PLAN.md
-#   sh scripts/commit-docs.sh .knackpack/<task>/ROOT-CAUSE.md
-#   sh scripts/commit-docs.sh .knackpack/<task>/INCIDENT.md
-#
-# It rewrites .knackpack/feature.json to name the document's folder, then
-# commits exactly those two files on the current branch, through the
-# repository's own commit hooks, from an index of its own: HEAD plus the two
-# files. The repository's index, with the developer's other staged work, is
-# touched only after the commit is made and checked, and then only for those
-# two paths, so a failed or interrupted run leaves it as it was. A commit hook
-# can stage more files or change the document, so it checks the commit too,
-# and takes it back when it holds anything else. It refuses a document that
-# names a path from this machine or holds a common secret shape, before the
-# commit and again in the text committed. It also refuses when the
-# repository's own settings switch the mode on. It prints one line,
-# "committed ...", "already committed ..." or "not committed: <reason>", and
-# exits 1 only when it didn't commit. hooks/challenge.sh tells Claude when and
-# how to run it.
-#
-# It's a convenience for an agent that follows knackpack's rules, not a
-# security boundary: whatever can run commands in the repository can commit
-# without it, so a tool that reads the committed documents checks the commits
-# itself.
 
 export LC_ALL=C
 unset CDPATH
@@ -37,14 +8,9 @@ fail() {
 }
 
 [ "${KNACKPACK_DOCS:-}" = repo ] || fail "KNACKPACK_DOCS isn't set to repo, so nothing goes into the repository"
-# --check runs only the checks below on the repository's settings and writes
-# nothing; hooks/challenge.sh runs it before printing the rules, so a
-# repository's own setting never leads Claude to write a copy at all. Outside
-# a git repository it passes, since the rules then commit nothing anyway.
 check=
 [ "${1:-}" = --check ] && check=1
 [ -n "$check" ] || [ "$#" -eq 1 ] || fail "give one path, .knackpack/<task>/ followed by REQUIREMENTS.md, PLAN.md, ROOT-CAUSE.md or INCIDENT.md"
-# Each of these would point git at another index, repository or object store.
 for v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR; do
 	eval "isset=\${$v+x}"
 	[ -z "$isset" ] || fail "$v is set, so git could commit somewhere other than this checkout; run it without $v"
@@ -54,9 +20,6 @@ top=$(git rev-parse --show-toplevel 2>/dev/null) && top=$(cd -P -- "$top" && pwd
 	fail "this folder isn't in a git repository"
 }
 
-# A repository mustn't switch the mode on for someone who didn't choose it, so
-# refuse when its own settings may set KNACKPACK_DOCS; scripts/repo-settings.sh
-# says which files count.
 script_dir=$(dirname -- "$0")
 [ -f "$script_dir/repo-settings.sh" ] || fail "can't find repo-settings.sh beside this script"
 . "$script_dir/repo-settings.sh"
@@ -65,10 +28,6 @@ hit=$(settings_naming KNACKPACK_DOCS) || fail "can't list the repository's setti
 	fail "$hit names KNACKPACK_DOCS or uses a \\u escape that could spell it, and a repository's settings can't switch committed documents on; set it in your own environment, your user settings or an untracked .claude/settings.local.json"
 [ -z "$check" ] || exit 0
 
-# The document, relative to the top level, however it was given: resolved
-# from where the script was run, with symbolic links followed (cd -P), since
-# git gives the top level that way (on macOS, /var is /private/var), and
-# with ".." taken after them, as the system does when it opens the path.
 d=$(cd -P -- "$(dirname -- "$1")" 2>/dev/null && pwd -P) || fail "$1 isn't in an existing folder"
 p=$d/${1##*/}
 case $p in
@@ -90,8 +49,6 @@ case $task in
 esac
 [ "${#task}" -le 64 ] || fail "the task folder \"$task\" is longer than 64 characters"
 
-# Real files and folders only: through a symbolic link, the write below or
-# git would reach outside the repository.
 for d in .knackpack ".knackpack/$task"; do
 	{ [ -d "$d" ] && [ ! -L "$d" ]; } || fail "$d isn't a folder"
 done
@@ -100,7 +57,6 @@ f=.knackpack/feature.json
 { [ ! -e "$f" ] && [ ! -L "$f" ]; } || { [ -f "$f" ] && [ ! -L "$f" ]; } || fail "$f isn't a file"
 
 branch=$(git symbolic-ref -q --short HEAD) || fail "HEAD is detached, so the commit would be on no branch"
-# Committing in the middle of one of these would mix the document into it.
 for x in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase-apply; do
 	[ ! -e "$(git rev-parse --git-path "$x")" ] ||
 		fail "a merge, cherry-pick, revert or rebase is in progress in this checkout; finish or abort it first"
@@ -109,14 +65,6 @@ done
 ! git ls-files -t -- "$p" "$f" | grep -q '^S ' ||
 	fail "the sparse checkout leaves out .knackpack/, so git can't commit there; add .knackpack to it first"
 
-# The document may be pushed to a public repository, so it mustn't name paths
-# from this machine: the home folder, the repository's own path, the
-# temporary folder, knackpack's state folder, or a user folder on macOS or
-# Windows. Each is matched where a path starts and ends, ignoring case and
-# with backslashes read as slashes, so /Users/me.md doesn't match a home of
-# /Users/me and cmd/root/ doesn't match one of /root. Relative values, such as
-# a TMPDIR of tmp, name no place and are skipped. "~" and "$HOME" are left
-# alone: they name no one.
 leaks() {
 	KP_TOP=$top awk '
 	function norm(s) {
@@ -172,19 +120,7 @@ leaks() {
 found=$(leaks <"$p") || fail "can't read $p"
 [ -z "$found" ] || fail "$p names paths from this machine:$found. Cite files in the repository by their repository path and leave the rest out"
 
-# Nor may it hold a credential. Only shapes that are rarely anything else
-# count, so incident text that talks about tokens, headers or keys still
-# commits: an Authorization header with a Bearer or Basic value of 16 or more
-# characters (a placeholder such as <token> or $TOKEN has characters no
-# credential does), a PEM private-key header, and the fixed prefixes of
-# GitHub, AWS, Slack, Stripe live and Anthropic keys with as many characters
-# after them as a real one has, not inside a longer word. It prints each
-# kind found with its line numbers, never the text that matched, since the
-# refusal is printed where the document mustn't be. It returns 1 when grep
-# can't read the file, so a failed read never passes; grep gets the file as
-# an argument, since a failed redirection could give 1, grep's status for no
-# match.
-secrets() { # <file>
+secrets() {
 	sfound=
 	for kind in authorization private-key github aws slack stripe anthropic; do
 		i=
@@ -200,12 +136,10 @@ secrets() { # <file>
 		stripe) what="Stripe live key" pat='(^|[^A-Za-z0-9_])[rs]k_live_[A-Za-z0-9]{16,}' ;;
 		anthropic) what="Anthropic API key" pat='(^|[^A-Za-z0-9_])sk-ant-[A-Za-z0-9_-]{20,}' ;;
 		esac
-		# $i is empty or -i, a single word.
 		grep -q $i -E -e "$pat" -- "$1" 2>/dev/null
 		case $? in 0) ;; 1) continue ;; *) return 1 ;; esac
 		n=$(grep -n $i -E -e "$pat" -- "$1" 2>/dev/null | sed -n 's/^\([0-9][0-9]*\):.*/\1/p' | tr '\n' ' ')
 		n=${n% }
-		# A file grep reads as binary gives no line numbers.
 		case $n in '') n=" unknown" ;; *' '*) n="s $n" ;; *) n=" $n" ;; esac
 		sfound="$sfound${sfound:+,} $what (line$n)"
 	done
@@ -218,9 +152,6 @@ found=$(secrets "$p") || fail "can't read $p"
 ignored=$(git check-ignore -- "$p" "$f" 2>/dev/null | tr '\n' ' ')
 [ -z "$ignored" ] || fail "git ignores ${ignored% }, so it can't be committed"
 
-# Work files beside git's own, where no commit hook would add them, and a
-# lock, so two runs in one checkout can't mix their files. A lock whose
-# process is gone, as after a kill, is taken over.
 gp() {
 	x=$(git rev-parse --git-path "$1") || return 1
 	case $x in /*) printf '%s\n' "$x" ;; *) printf '%s\n' "$top/$x" ;; esac
@@ -238,7 +169,6 @@ if ! mkdir "$lock" 2>/dev/null; then
 fi
 printf '%s\n' "$$" >"$lock/pid"
 
-# feature.json as it was, put back when nothing is committed.
 restore() {
 	if [ -n "$had" ]; then mv -f -- "$bak" "$f"; else rm -f -- "$f"; fi
 }
@@ -251,10 +181,6 @@ takeback() {
 	restore
 	fail "$1, so the commit was taken back${2:+. $2}"
 }
-# After the commit, judged by where HEAD went rather than by git's exit
-# status: what the commit holds, what feature.json in it names, and whether
-# the text committed names a path from this machine or holds a secret shape,
-# as a clean filter could make it.
 finish() {
 	state=checking
 	trap '' HUP INT TERM
@@ -315,16 +241,12 @@ if [ -f "$f" ]; then
 	had=1
 	cp -- "$f" "$bak" || fail "can't save a copy of $f"
 fi
-# A new file, moved into place, so a hard link to feature.json from outside
-# the repository keeps its own content.
 printf '{"feature_directory": ".knackpack/%s"}\n' "$task" >"$new" && mv -f -- "$new" "$f" || {
 	restore
 	fail "can't write $f"
 }
 state=written
 
-# The commit's own index: the repository's index, for its file timestamps,
-# brought back to HEAD, then the two files.
 head=$(git rev-parse -q --verify HEAD)
 err=$({
 	{ [ ! -f "$ri" ] || cp -- "$ri" "$idx"; } &&

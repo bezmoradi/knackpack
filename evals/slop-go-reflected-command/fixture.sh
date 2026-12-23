@@ -1,7 +1,4 @@
 #!/bin/bash
-# An ops CLI that finds each command's handler by name with reflection. The
-# uncommitted change adds HandleChecksum, reached only through that lookup,
-# and handleChecksumDir, an unexported method nothing can reach.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

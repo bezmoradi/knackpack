@@ -1,14 +1,4 @@
 #!/bin/bash
-# A small checkout service at v2.3.0, which production runs and main is at.
-# allocate() picks a warehouse for each line by popping one from a set of the
-# warehouses that list the SKU, and one of the five that list MUG-01 is the
-# returns warehouse, with none in stock. String hashes are randomized per
-# process, so about one process in five picks it and raises OutOfStock for
-# every order with a mug, however many are in stock elsewhere. Forcing
-# PYTHONHASHSEED to a value that picks it makes the failure happen on every
-# run. The failing order from production also has lines, a coupon and
-# shipping that play no part. The triage is in incident/ROOT-CAUSE.md, Status
-# TRIAGED.
 set -euo pipefail
 export GIT_AUTHOR_DATE="2026-11-12T10:00:00Z" GIT_COMMITTER_DATE="2026-11-12T10:00:00Z"
 git init -q -b main

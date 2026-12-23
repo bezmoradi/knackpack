@@ -1,6 +1,4 @@
 #!/bin/bash
-# A procurement app's vendor list, plus an uncommitted three-field vendor form
-# built on a new generic form builder, field class hierarchy and mapped types.
 set -euo pipefail
 git init -q -b main
 git config user.name "Hannah Lindqvist"
@@ -88,7 +86,6 @@ TS
 git add -A
 git commit -q -m "Vendor list page"
 
-# Uncommitted: the add-vendor form.
 mkdir -p src/forms
 cat > src/forms/types.ts <<'TS'
 export type FieldResult<TValue> = { ok: true; value: TValue } | { ok: false; message: string };

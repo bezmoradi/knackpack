@@ -1,8 +1,4 @@
 #!/bin/bash
-# A shop's checkout totals in integer cents, with passing unittest tests. A
-# percentage coupon is taken off the subtotal plus shipping, so it discounts
-# shipping too. The only percentage-coupon test uses an order big enough for
-# free shipping, where the two agree, so the suite passes with the bug.
 set -euo pipefail
 git init -q
 git config user.name "Sam Rivera"

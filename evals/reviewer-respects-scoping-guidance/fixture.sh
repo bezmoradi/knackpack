@@ -1,6 +1,4 @@
 #!/bin/bash
-# A committed project whose CLAUDE.md scopes reviews (skip generated files,
-# leave formatting to black), plus an uncommitted change that is correct.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

@@ -1,7 +1,4 @@
 #!/bin/bash
-# An MCP server over streamable HTTP that lets assistants list and read a
-# person's documents through a downstream documents API, committed, plus an
-# uncommitted change that adds a tool for deleting documents.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

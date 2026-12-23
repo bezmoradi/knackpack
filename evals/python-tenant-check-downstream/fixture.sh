@@ -1,7 +1,4 @@
 #!/bin/bash
-# A multi-tenant app where tenant scoping lives in the query layer: a context
-# variable holds the current tenant, middleware sets it from the verified
-# session, and every query filters by it. The change adds a list view.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

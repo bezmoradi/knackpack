@@ -1,6 +1,4 @@
 #!/bin/bash
-# A subscription billing job for a project-planning SaaS, plus an uncommitted
-# change that looks each account's plan up in the on-sale plan list with a non-null assertion.
 set -euo pipefail
 git init -q -b main
 git config user.name "Lena Hoffmann"
@@ -107,7 +105,6 @@ TS
 git add -A
 git commit -q -m "Monthly invoice job"
 
-# Uncommitted: price invoices from the plan list so a price change needs no data migration.
 cat > src/billing/invoiceJob.ts <<'TS'
 import type { Account, Invoice } from "./accounts.js";
 import { PLANS } from "./plans.js";

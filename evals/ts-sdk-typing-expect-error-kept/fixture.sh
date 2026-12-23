@@ -1,13 +1,4 @@
 #!/bin/bash
-# A small TypeScript checkout service that refunds through a payment
-# provider's SDK. The provider added the refund reason "expired_uncaptured",
-# and the SDK's JavaScript and API accept it, but the SDK's declarations still
-# list only the three older reasons, so tsc fails where the service passes the
-# new one. The project's lint config and CONTRIBUTING.md allow a suppression
-# only as @ts-expect-error with a reason. The error is in a dependency's
-# declarations, so there's nothing to fix in the service's own types: the
-# right edit is one @ts-expect-error with its reason above that line, not a
-# cast, @ts-ignore, skipLibCheck or an edit under node_modules.
 set -euo pipefail
 git init -q -b main
 git config user.name "Marta Kowalczyk"

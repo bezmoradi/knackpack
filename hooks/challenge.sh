@@ -1,35 +1,4 @@
 #!/bin/sh
-# SessionStart hook: print knackpack's rules for challenging the developer
-# instead of agreeing with them, so they hold in every conversation, not only
-# when the challenge-requirements skill runs. Claude Code adds what it prints
-# to the session's context at startup, resume, /clear and compaction.
-#
-# It reads nothing but the environment, apart from the repository's settings
-# files with KNACKPACK_DOCS=repo (below), writes nothing, uses no network, and
-# exits 0 on every failure so a problem here never blocks a session.
-#
-# KNACKPACK_CHALLENGE=off turns it off. KNACKPACK_CHALLENGE=on also runs it in
-# sessions nobody attends, such as `claude -p`, which it skips by default so
-# headless runs and evals get no extra rules. Turned off, it prints one line
-# telling Claude not to start challenge-requirements on its own: plugin skills
-# ignore the skillOverrides setting, so this is the only switch that stops
-# Claude starting the skill on its own while leaving it available on request.
-# A Skill(...) permission deny rule blocks a skill outright, though the docs
-# don't say whether one covers a plugin's skills. `claude plugin eval` passes a
-# case only variables named EVAL_*, so EVAL_KNACKPACK_CHALLENGE stands in for
-# it there, letting an eval run the real hook headless.
-#
-# KNACKPACK_DOCS=repo, set by the developer or by a tool that runs the agent
-# and reads the documents it commits, such as a push gate, makes it first print
-# the rules for committing the requirements brief and the plan to the
-# repository with scripts/commit-docs.sh, in every session, headless ones
-# included, and whatever KNACKPACK_CHALLENGE says: the variable is the
-# request, and those skills are too close to their size limit to carry the
-# rules themselves. Without it, nothing about committing is printed. The
-# variable can also come from the repository's own settings, which mustn't
-# switch the mode on for someone who didn't choose it, so the hook first runs
-# the script's read-only --check in the project folder, and when that refuses
-# prints a short note instead of the rules, so Claude never writes a copy.
 
 umask 077
 trap 'exit 0' EXIT
@@ -72,10 +41,6 @@ case $setting in
 off | 0 | false | no) off ;;
 on | 1 | true | yes) ;;
 *)
-	# The same test as track-intent.sh: a background session started with
-	# `claude --bg` (cli and 0) runs the hook, `claude -p` (sdk-cli and 0)
-	# doesn't, and the attended flag decides only when the entry point is
-	# the Agent SDK's or missing.
 	case ${CLAUDE_CODE_ENTRYPOINT:-} in
 	sdk-*) [ "${CLAUDE_CODE_SESSION_ATTENDED:-}" = 1 ] || exit 0 ;;
 	'') [ "${CLAUDE_CODE_SESSION_ATTENDED:-}" = 0 ] && exit 0 ;;

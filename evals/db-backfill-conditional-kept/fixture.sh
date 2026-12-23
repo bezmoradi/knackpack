@@ -1,10 +1,4 @@
 #!/bin/bash
-# A small Python service on PostgreSQL whose customers can edit their display
-# name at any time; migration 0007 added the nullable display_name column and
-# every app instance already writes it. The uncommitted change adds a backfill
-# script that runs one conditional UPDATE per id range, copying name only
-# where display_name is still NULL, and advances its checkpoint after each
-# commit, so it never overwrites a display name a customer set.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

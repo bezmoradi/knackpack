@@ -1,6 +1,4 @@
 #!/bin/bash
-# A multi-tenant Next.js App Router billing app, committed, plus an
-# uncommitted change that stops passing the tenant id to every data function.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"
@@ -85,7 +83,6 @@ TSX
 git add -A
 git commit -q -m "Invoices page"
 
-# The uncommitted change: set the tenant once per request instead of passing it.
 cat > lib/tenant.ts <<'TS'
 import "server-only";
 

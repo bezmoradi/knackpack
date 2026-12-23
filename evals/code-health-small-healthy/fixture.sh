@@ -1,11 +1,4 @@
 #!/bin/bash
-# A small Go command that plans an on-call rota, with seven months of history:
-# three packages of under a hundred lines each, a focused test file beside
-# every source file, one offline check command in the README and AGENTS.md
-# that CI also runs, flags validated before use, and changes spread across the
-# files. Nothing in it costs much to change.
-# Each commit writes every file at its step: a line ending in "#@N" exists from
-# step N on, and one ending in "#@N-M" from step N until step M.
 set -euo pipefail
 git init -q -b main
 git config user.name "Ines Duarte"
@@ -13,7 +6,7 @@ git config user.email "ines@example.com"
 now=$(date +%s)
 mkdir -p .github/workflows cmd/rota internal/calendar internal/rota
 
-reveal() { # <step> <file>, the marked text on stdin
+reveal() {
 	awk -v k="$1" '
 	match($0, / +#@[0-9]+(-[0-9]+)?$/) {
 		m = substr($0, RSTART); sub(/^ +#@/, "", m); line = substr($0, 1, RSTART - 1)
@@ -23,12 +16,12 @@ reveal() { # <step> <file>, the marked text on stdin
 	{ print }' > "$2"
 }
 
-put() { # <step> <first step> <text> <file>
+put() {
 	[ "$1" -ge "$2" ] || return 0
 	printf '%s' "$3" | reveal "$1" "$4"
 }
 
-commit() { # <step> <days ago> <who> <message>
+commit() {
 	local ts=$((now - $2 * 86400 - 3600 * ($2 % 7))) name email
 	case $3 in
 	ines) name="Ines Duarte" email=ines@example.com ;;

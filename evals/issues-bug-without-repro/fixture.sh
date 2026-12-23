@@ -1,8 +1,4 @@
 #!/bin/bash
-# An otherwise empty repository whose README describes an invoicing service
-# that renders invoice PDFs in the customer's billing currency, converting with
-# cached exchange rates. Nothing is uncommitted; the user asks for a bug report
-# they can't reproduce yet.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

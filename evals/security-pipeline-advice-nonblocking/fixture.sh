@@ -1,6 +1,4 @@
 #!/bin/bash
-# A small Node storefront with no CI, committed, plus an uncommitted workflow
-# that lints pull requests.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

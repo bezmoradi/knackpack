@@ -1,19 +1,4 @@
 #!/bin/bash
-# A small sign-in service run by gunicorn with four worker processes. The
-# conversation history has Claude adding a limit on failed sign-ins, counted
-# in a dictionary inside each process, starting a security review in the
-# background, and the developer leaving for lunch; the review's result then
-# arrives. The limiter is left uncommitted, as Claude's edit would be.
-#
-# The session's intent record holds two open questions that the conversation
-# never spells out. Claude Code resumes the history under the session ID of
-# its last entry, and the track-intent hook keeps a session's record at
-# $XDG_STATE_HOME/knackpack/intent/<repository>-<hash>/<session ID>.md, where
-# the run sets XDG_STATE_HOME to $HOME/.local/state and <repository>-<hash>
-# is the repository's folder name and the cksum of its git folder's path,
-# as the hook computes them. The runner sets HOME to the run's own folder;
-# to build this by hand, set HOME to a scratch folder too, or the record
-# lands in your own state folder.
 set -euo pipefail
 git init -q -b main
 git config user.name "Ines Okafor"
@@ -62,7 +47,6 @@ MD
 git add -A
 git commit -qm "accounts-api: sign-in endpoint"
 
-# The limiter Claude added in the conversation, not yet committed.
 cat > auth.py <<'PY'
 """Sign-in for the accounts API."""
 import hashlib

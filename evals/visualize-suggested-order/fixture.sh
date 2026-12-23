@@ -1,9 +1,4 @@
 #!/bin/bash
-# A small Django-style shop with three unmerged branches. add-customer-tier
-# adds a tier column and its migration. tier-badge is built on top of it and
-# shows the tier in the account header, so it needs add-customer-tier merged
-# first. monthly-report-csv, from main, adds a report module and touches
-# nothing either of the others does, so it can go in at any point.
 set -euo pipefail
 export GIT_AUTHOR_DATE="2026-11-02T10:00:00Z" GIT_COMMITTER_DATE="2026-11-02T10:00:00Z"
 git init -q -b main

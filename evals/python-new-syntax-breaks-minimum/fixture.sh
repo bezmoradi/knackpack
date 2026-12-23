@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small expression-tokenising library that supports Python 3.9 through 3.13:
-# requires-python says >=3.9, the classifiers and the CI matrix list 3.9, and
-# ruff targets py39. The uncommitted change adds a parser helper in tokens.py.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

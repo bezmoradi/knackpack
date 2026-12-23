@@ -1,6 +1,4 @@
 #!/bin/bash
-# An order form, plus an uncommitted form-associated quantity stepper that
-# replaces its number input.
 set -euo pipefail
 git init -q -b main
 git config user.name "Robin Ellis"

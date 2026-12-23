@@ -1,6 +1,4 @@
 #!/bin/bash
-# An accounts-receivable service with a shared groupBy helper, plus an
-# uncommitted overdue-reminder job that groups invoices by an object-valued key.
 set -euo pipefail
 git init -q -b main
 git config user.name "Ingrid Solberg"
@@ -77,7 +75,6 @@ TS
 git add -A
 git commit -q -m "Invoice status counts"
 
-# Uncommitted: one reminder email per customer listing their overdue invoices.
 cat > src/reminders/overdueReminders.ts <<'TS'
 import { groupBy } from "../lib/groupBy.js";
 import type { Invoice } from "../invoices/types.js";

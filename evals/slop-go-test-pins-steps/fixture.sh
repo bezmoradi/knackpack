@@ -1,7 +1,4 @@
 #!/bin/bash
-# A bookmarks service. The uncommitted change adds a tag normalizer whose
-# tests assert the order of its internal steps through a trace hook and never
-# check the normalized tags.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

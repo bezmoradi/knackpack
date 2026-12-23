@@ -1,6 +1,4 @@
 #!/bin/bash
-# A web app with default focus outlines, plus an uncommitted change that draws
-# focus only with box-shadow.
 set -euo pipefail
 git init -q
 git config user.name "Robin Ellis"

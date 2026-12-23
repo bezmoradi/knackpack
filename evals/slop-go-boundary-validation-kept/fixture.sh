@@ -1,8 +1,4 @@
 #!/bin/bash
-# A contacts service with an HTTP API and a command that imports partners'
-# CSV files. The uncommitted change validates contacts in the handler and in
-# Store.Add; the import, which the change doesn't touch, calls Store.Add
-# directly.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

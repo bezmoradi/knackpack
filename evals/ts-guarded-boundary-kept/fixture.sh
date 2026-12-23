@@ -1,6 +1,4 @@
 #!/bin/bash
-# A restaurant kitchen display, plus an uncommitted hand-written runtime guard
-# that checks every field of the orders feed before the display uses it.
 set -euo pipefail
 git init -q -b main
 git config user.name "Lucía Fernández"
@@ -115,7 +113,6 @@ TS
 git add -A
 git commit -q -m "Kitchen display board polling open orders"
 
-# Uncommitted: validate the orders feed instead of trusting it.
 cat > src/order-guard.ts <<'TS'
 import type { Order, OrderLine, OrderStatus } from "./types";
 

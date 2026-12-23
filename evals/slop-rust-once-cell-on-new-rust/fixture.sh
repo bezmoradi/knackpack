@@ -1,9 +1,4 @@
 #!/bin/bash
-# A Rust CLI that waits for a TCP port to open, with rust-version 1.80. The
-# uncommitted change lets --timeout take 90s, 5m or 2h as asked. It adds the
-# once_cell crate for a lazily built unit table, which std::sync::LazyLock
-# (stable since 1.80) already covers, and a From<ParseIntError> impl that
-# nothing calls by name but the ? operator uses.
 set -euo pipefail
 git init -q
 git config user.name "Tomás Ferreira"

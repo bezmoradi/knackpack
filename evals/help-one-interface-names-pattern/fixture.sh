@@ -1,9 +1,4 @@
 #!/bin/bash
-# A small Go payments package whose service charges and refunds through a
-# PaymentGateway interface that has exactly one implementation, an HTTP client
-# for the card processor. The developer asks which part of knackpack can say
-# whether that one interface is worth keeping, a question about one
-# abstraction rather than about a whole change.
 set -euo pipefail
 git init -q -b main
 git config user.name "Tomas Okafor"

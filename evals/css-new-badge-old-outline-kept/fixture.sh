@@ -1,6 +1,4 @@
 #!/bin/bash
-# An admin stylesheet whose committed legacy rules already remove focus
-# outlines, plus an uncommitted, correct status badge.
 set -euo pipefail
 git init -q
 git config user.name "Robin Ellis"

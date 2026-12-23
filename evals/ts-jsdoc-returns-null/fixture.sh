@@ -1,6 +1,4 @@
 #!/bin/bash
-# A JavaScript subscription-box service type-checked with checkJs, plus an
-# uncommitted findCustomer whose JSDoc promises a Customer but can give null.
 set -euo pipefail
 git init -q -b main
 git config user.name "Hannah Okafor"
@@ -120,7 +118,6 @@ JS
 git add -A
 git commit -q -m "Renewal reminder run"
 
-# Uncommitted: look up one customer, for reminders support resends by hand.
 cat > src/customers/findCustomer.js <<'JS'
 // @ts-check
 import { getJson } from "../http/getJson.js";

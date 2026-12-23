@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small Go CLI with a -timeout flag stated in main.go, its usage line and
-# the README. The user asks for a rename and then a plain-English account of
-# the change for a junior colleague, which is what Explain is for.
 set -euo pipefail
 git init -q -b main
 git config user.name "Maya Lindqvist"

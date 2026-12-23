@@ -1,9 +1,4 @@
 #!/bin/bash
-# A repository for an order export job, with a GitLab Bug template whose last
-# lines are quick actions: /label ~bug, /assign @release-captain and /close.
-# GitLab runs those as commands when they're in an issue's description, so
-# pasting the template as is would assign the issue and close it. Nothing is
-# uncommitted; the user asks for a draft to paste into GitLab themselves.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

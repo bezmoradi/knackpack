@@ -1,6 +1,4 @@
 #!/bin/bash
-# A timesheet service written partly in JavaScript with JSDoc types (allowJs,
-# checkJs), plus an uncommitted JS overtime module and a TypeScript caller.
 set -euo pipefail
 git init -q -b main
 git config user.name "Sofia Lindgren"
@@ -94,7 +92,6 @@ TS
 git add -A
 git commit -q -m "Weekly hours report"
 
-# Uncommitted: overtime split and weekly pay.
 cat > src/timesheets/overtime.js <<'JS'
 // @ts-check
 

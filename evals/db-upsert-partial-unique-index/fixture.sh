@@ -1,10 +1,4 @@
 #!/bin/bash
-# A small Python team-invite service on PostgreSQL 18. Users are soft-deleted,
-# and an email is unique only among live users, through the partial unique
-# index users_email_live ... WHERE deleted_at IS NULL. The uncommitted change
-# replaces the invite's SELECT-then-INSERT with INSERT ... ON CONFLICT (email)
-# DO UPDATE. That conflict target doesn't repeat the index's predicate, so it
-# matches no unique index or constraint and PostgreSQL rejects every invite.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

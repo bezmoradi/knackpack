@@ -1,6 +1,4 @@
 #!/bin/bash
-# An app that keeps its CSS in cascade layers, plus an uncommitted import of a
-# vendor stylesheet outside any layer.
 set -euo pipefail
 git init -q
 git config user.name "Robin Ellis"

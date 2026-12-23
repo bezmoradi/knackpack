@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small CLI with a changelog whose 1.4.0 entry has shipped, and three
-# commits since: CSV export, a fix for a bug the CSV commit itself introduced,
-# and a renamed flag that keeps its old name as an alias.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

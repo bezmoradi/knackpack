@@ -1,6 +1,4 @@
 #!/bin/bash
-# A site with a static announcements bar, plus an uncommitted change that
-# turns it into an endlessly scrolling ticker.
 set -euo pipefail
 git init -q
 git config user.name "Robin Ellis"

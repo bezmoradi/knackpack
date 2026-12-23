@@ -1,7 +1,4 @@
 #!/bin/bash
-# A Go module with a Store interface, an in-memory implementation, a logging
-# wrapper that breaks two contracts (it swallows errors and replaces the
-# caller's context), and a handler that relies on errors.Is(err, ErrNotFound).
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

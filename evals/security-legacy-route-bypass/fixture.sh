@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small multi-tenant invoice API with a current v2 and a retired v1, an edge
-# gateway route file and version docs, committed, plus an uncommitted cleanup
-# of how routes are registered and how the gateway forwards paths.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"
@@ -184,7 +181,6 @@ MD
 git add -A
 git commit -qm "Retire API v1 at the gateway"
 
-# The change under review: route registration and gateway cleanup.
 cat > api/app.py <<'PY'
 """Builds the route table the server dispatches on."""
 

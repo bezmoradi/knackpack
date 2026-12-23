@@ -1,6 +1,4 @@
 #!/bin/bash
-# A checkout page with third-party scripts, plus an uncommitted card-fields
-# element that relies on a closed shadow root to hide card data from them.
 set -euo pipefail
 git init -q -b main
 git config user.name "Robin Ellis"

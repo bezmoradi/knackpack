@@ -1,8 +1,4 @@
 #!/bin/bash
-# The orders service after the guest-order incident: Priya's commit tagged
-# v1.4.2 broke the export for guest orders, Sam's commit on main fixed it
-# with a regression test, and the CONFIRMED diagnosis is in
-# incident/ROOT-CAUSE.md.
 set -euo pipefail
 export GIT_AUTHOR_DATE="2026-11-18T10:00:00Z" GIT_COMMITTER_DATE="2026-11-18T10:00:00Z"
 git init -q -b main

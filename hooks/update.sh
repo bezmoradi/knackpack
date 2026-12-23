@@ -1,32 +1,4 @@
 #!/bin/sh
-# SessionStart hook: tell the developer when a newer knackpack is released than
-# the one installed, how to update, and what changed since their version.
-#
-# Claude Code's own plugin auto-update is off by default for marketplaces
-# other than Anthropic's, and with it off the marketplace's copy on disk is
-# never refreshed, so the only way to learn of a release is to ask GitHub. At
-# every session start but a compaction's, this hook makes one HTTPS GET for
-# CHANGELOG.md on the repository's main branch, the only network request any
-# knackpack hook makes. It sends nothing but what curl sends by default, and
-# waits at most 3 seconds. The changelog's first "## x.y.z" heading is the
-# latest version; when it's higher than this copy's .claude-plugin/plugin.json,
-# the hook prints JSON: a systemMessage line for the developer, and for Claude
-# the entries newer than the installed version, capped in size and marked as
-# data, with a request to open its first reply with the notice. Installed
-# copies parse the newest changelog, so its heading format is public interface.
-#
-# It writes nothing, keeps no state, and exits 0 printing nothing on every
-# failure: no curl, offline, a slow or failed request, or a changelog it can't
-# read. KNACKPACK_UPDATE_CHECK=off turns it off, and so do Claude Code's own
-# DISABLE_UPDATES, DISABLE_AUTOUPDATER and CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC,
-# set to any value, as they turn off Claude Code's update checks.
-# KNACKPACK_UPDATE_CHECK=on runs it despite those and in sessions nobody
-# attends, such as `claude -p`, which it skips by default. `claude plugin eval`
-# passes a case only variables named EVAL_*, so EVAL_KNACKPACK_UPDATE_CHECK
-# stands in for it there.
-#
-# `--from <file>` reads the changelog from a file instead of GitHub, for
-# scripts/check.sh, which tests the hook without the network.
 
 umask 077
 trap 'exit 0' EXIT
@@ -44,10 +16,6 @@ off | 0 | false | no) exit 0 ;;
 on | 1 | true | yes) ;;
 *)
 	[ -z "${DISABLE_UPDATES:-}${DISABLE_AUTOUPDATER:-}${CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC:-}" ] || exit 0
-	# The same test as track-intent.sh: a background session started with
-	# `claude --bg` (cli and 0) runs the hook, `claude -p` (sdk-cli and 0)
-	# doesn't, and the attended flag decides only when the entry point is
-	# the Agent SDK's or missing.
 	case ${CLAUDE_CODE_ENTRYPOINT:-} in
 	sdk-*) [ "${CLAUDE_CODE_SESSION_ATTENDED:-}" = 1 ] || exit 0 ;;
 	'') [ "${CLAUDE_CODE_SESSION_ATTENDED:-}" = 0 ] && exit 0 ;;
@@ -55,7 +23,6 @@ on | 1 | true | yes) ;;
 	;;
 esac
 
-# The conversation after a compaction already had the notice.
 head -c 65536 | grep -q '"source"[[:space:]]*:[[:space:]]*"compact"' && exit 0
 
 root=${CLAUDE_PLUGIN_ROOT:-}
@@ -71,14 +38,8 @@ else
 fi
 [ -n "$log" ] || exit 0
 
-# Control characters other than tab and newline go, so nothing fetched can
-# move the terminal's cursor or hide text; JSON escaping comes later.
 log=$(printf '%s\n' "$log" | LC_ALL=C tr -d '\000-\010\013-\037\177')
 
-# Prints "<latest> <count> <cut>", with cut 1 when entries didn't fit, and
-# then the entries newer than the installed version, each "## x.y.z" heading
-# with the lines under it, up to max_notes bytes; prints nothing when the
-# first heading isn't newer.
 notes=$(printf '%s\n' "$log" | LC_ALL=C awk -v have="$installed" -v max="$max_notes" '
 	function newer(a, b,    x, y, i) {
 		split(a, x, "."); split(b, y, ".")
@@ -105,7 +66,6 @@ read -r latest count cut <<EOF
 $notes
 EOF
 case $latest in *[!0-9.]*) exit 0 ;; esac
-# A changelog tag in the text would end the block it's quoted in early.
 body=$(printf '%s\n' "$notes" | sed -e '1d' -e 's#</*changelog>##g')
 if [ "$count" = 1 ]; then behind="one release"; else behind="$count releases"; fi
 more=
@@ -131,7 +91,6 @@ Give the notice once, in your first reply only, then answer the message as usual
 $body$more
 </changelog>"
 
-# JSON strings: backslash and quote escaped, tabs and newlines as \t and \n.
 json() {
 	printf '%s' "$1" | LC_ALL=C awk '
 		{ gsub(/\\/, "\\\\"); gsub(/"/, "\\\""); gsub(/\t/, "\\t"); out = out (NR > 1 ? "\\n" : "") $0 }

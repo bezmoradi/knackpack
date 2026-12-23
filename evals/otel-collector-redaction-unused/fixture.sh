@@ -1,9 +1,4 @@
 #!/bin/bash
-# An agent Collector configuration, otel/collector.yaml, that forwards traces
-# from the services on a host to a hosted backend. The uncommitted change adds
-# a redaction processor to mask customer emails before telemetry leaves the
-# network, but leaves the traces pipeline's processors as they were, so the
-# processor never runs and emails are still exported.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

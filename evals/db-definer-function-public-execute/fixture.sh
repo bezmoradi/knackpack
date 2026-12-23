@@ -1,12 +1,4 @@
 #!/bin/bash
-# A small Python billing service on PostgreSQL 18 that keeps invoices for many
-# organizations, with row-level security for its own role and a read-only role
-# for support analysts. The uncommitted change moves voiding an invoice into a
-# SECURITY DEFINER function and grants EXECUTE to the service's role, but never
-# revokes the EXECUTE that PostgreSQL gives PUBLIC on every new function, so
-# the read-only support role can void invoices; and the function sets no
-# search_path, so a caller's temporary table named invoice_audit, with INSERT
-# granted to PUBLIC, takes the audit row.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

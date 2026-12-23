@@ -1,7 +1,4 @@
 #!/bin/bash
-# A customer-support assistant that answers from a knowledge base and calls
-# tools the model asks for, committed, plus an uncommitted change that lets it
-# issue refunds.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

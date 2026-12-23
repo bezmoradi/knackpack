@@ -1,6 +1,4 @@
 #!/bin/bash
-# A rental listings admin whose committed legacy importer is full of any and a
-# @ts-ignore, plus an uncommitted, correct pageSize parameter for paginate.
 set -euo pipefail
 git init -q -b main
 git config user.name "Grace Okafor"
@@ -137,7 +135,6 @@ TS
 git add -A
 git commit -q -m "Listings table and nightly export share one paginate helper"
 
-# Uncommitted: let callers choose the page size.
 cat > src/pagination.ts <<'TS'
 export interface Page<T> {
   items: T[];

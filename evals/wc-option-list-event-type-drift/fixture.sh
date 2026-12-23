@@ -1,6 +1,4 @@
 #!/bin/bash
-# A TypeScript component with a typed custom event, plus an uncommitted change
-# to the dispatched detail that leaves the global declaration unchanged.
 set -euo pipefail
 git init -q -b main
 git config user.name "Robin Ellis"

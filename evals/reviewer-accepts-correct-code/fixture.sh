@@ -1,7 +1,4 @@
 #!/bin/bash
-# A committed webhook module, plus an uncommitted change that is correct but
-# looks odd at first sight: it rejects a missing or malformed header without
-# comparing, compares signatures as bytes in constant time, and tests both.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

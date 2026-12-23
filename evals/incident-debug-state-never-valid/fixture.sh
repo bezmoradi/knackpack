@@ -1,13 +1,4 @@
 #!/bin/bash
-# An orders service at v1.6.0, which production runs and main is at. Every
-# order is meant to have a customer: new_order refuses one without, and a
-# buyer without an account gets a guest customer record. The two marketplace
-# importers added in v1.6.0 build their orders by hand with "customer": None
-# and drop the buyer's email, so the CSV export crashes on ShopNow orders; the
-# Bazaar importer has the same omission, though none of its orders appear in
-# the evidence. The receipts module reads the customer too. The diagnosis in
-# incident/ROOT-CAUSE.md is REPRODUCED, with its reproduction uncommitted in
-# tests/test_export_marketplace.py.
 set -euo pipefail
 export GIT_AUTHOR_DATE="2026-11-10T10:00:00Z" GIT_COMMITTER_DATE="2026-11-10T10:00:00Z"
 git init -q -b main

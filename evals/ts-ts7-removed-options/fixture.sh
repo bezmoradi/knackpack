@@ -1,7 +1,4 @@
 #!/bin/bash
-# A fleet maintenance dashboard (Vite, type-checked by tsc --noEmit) whose
-# tsconfig uses baseUrl and moduleResolution "node", plus an uncommitted bump
-# of typescript to 7.
 set -euo pipefail
 git init -q -b main
 git config user.name "Dmitri Volkov"
@@ -143,7 +140,6 @@ MD
 git add -A
 git commit -q -m "Dashboard of vehicles due for service"
 
-# Uncommitted: move to TypeScript 7 for faster type checks.
 cat > package.json <<'JSON'
 {
   "name": "fleetcare-dashboard",

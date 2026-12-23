@@ -1,27 +1,4 @@
 #!/bin/sh
-# Runs knackpack's pre-publish checks: the rules in .claude/CLAUDE.md that a
-# script can check. Prints one line per check and exits 1 if any fails.
-# Needs git, dash, jq and the claude CLI; bash is used too when installed, and
-# so are the linters pinned in .github/linters.
-#
-#   sh scripts/check.sh
-#   sh scripts/check.sh --fast
-#   sh scripts/check.sh --notes-branch
-#
-# --fast is for iterating: it skips the checks that take the time, the hook and
-# script tests under each shell, the check for eval fixtures' file names and the
-# linters, and says so in a skip line. Its exit status covers only what it ran,
-# so run the full check, which CI runs, before pushing.
-#
-# --notes-branch is for a branch that will be combined with others before a
-# pull request and carries a change note in .changes/ instead of a version
-# bump, a CHANGELOG.md entry and new counts in the README and docs/. It replaces the version
-# and count checks with a skip line naming them, keeps the check that
-# CHANGELOG.md's newest entry is plugin.json's version, which an entry of the
-# branch's own fails, and requires a note. CI never passes it,
-# and the default run fails while any note is left, so a pull request to main
-# still bumps the version and has its entry. The two can be combined. Any
-# other argument is refused, so a typo can't skip checks unnoticed.
 
 fast=0 notes=0
 for a in "$@"; do
@@ -40,7 +17,6 @@ fail() {
 	printf 'FAIL  %s\n' "$1"
 	failed=1
 }
-# Counts the UTF-8 characters on stdin: every byte except continuation bytes.
 chars() { LC_ALL=C tr -d '\200-\277' | wc -c | tr -d ' '; }
 body() { awk 'n >= 2 { print; next } /^---[[:space:]]*$/ { n++ }' "$1"; }
 frontmatter() { awk '/^---[[:space:]]*$/ { if (++n == 2) exit; next } n == 1' "$1"; }
@@ -48,7 +24,6 @@ frontmatter() { awk '/^---[[:space:]]*$/ { if (++n == 2) exit; next } n == 1' "$
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/knackpack-check.XXXXXX") || exit 1
 trap 'rm -rf "$tmp"' EXIT
 
-# Validation of the plugin and its marketplace, with no warning but the missing icon.
 if ! command -v claude >/dev/null 2>&1; then
 	fail "claude plugin validate: the claude CLI isn't installed"
 elif ! claude plugin validate . >"$tmp/validate" 2>&1; then
@@ -64,18 +39,51 @@ else
 	fi
 fi
 
-# Nothing at the root that would ship to every user unasked.
+nc_ok=1
+sh scripts/no-comments.sh >"$tmp/nc-out" 2>&1 || { fail "scripts/no-comments.sh:"; cat "$tmp/nc-out"; nc_ok=0; }
+nc_repo=$tmp/no-comments
+nc_expects() {
+	(cd "$nc_repo" && sh "$here/scripts/no-comments.sh") >"$tmp/nc-planted" 2>&1
+	nc_status=$?
+	[ "$nc_status" = "$1" ] && grep -qF "$2" "$tmp/nc-planted" ||
+		{ fail "scripts/no-comments.sh exited $nc_status, not $1, or didn't print \"$2\": $(head -c 300 "$tmp/nc-planted")"; nc_ok=0; }
+}
+here=$(pwd)
+mkdir "$nc_repo" && git -C "$nc_repo" init -q || { fail "couldn't make a repository to try scripts/no-comments.sh in"; nc_ok=0; }
+nc_expects 2 'found no files to check'
+printf '%s\n' '#!/bin/sh' "echo 'a # b' \"x//y # y\" a#b \$#" "cat <<'E'" '# text' E >"$nc_repo/a.sh"
+printf '%s\n' 'a: "x # y"' 'b: |' '  # text' >"$nc_repo/a.yml"
+printf '{"a": "x//y"}\n' >"$nc_repo/a.json"
+nc_expects 0 'no comments in 3 files'
+printf '%s\n' 'echo a' '# whole line' >"$nc_repo/b.sh"
+nc_expects 1 'b.sh:2: comment'
+printf '%s\n' 'echo "#" # end of line' >"$nc_repo/b.sh"
+nc_expects 1 'b.sh:1: comment'
+printf '%s\n' '# shellcheck disable=SC2086' 'echo $a' >"$nc_repo/b.sh"
+nc_expects 1 'b.sh:1: comment'
+printf '%s\n' 'echo "open' >"$nc_repo/b.sh"
+nc_expects 1 'b.sh:1: the shell code here cannot be read to its end'
+printf '%s\n' "awk '" '	{ print } # in awk' "'" >"$nc_repo/b.sh"
+nc_expects 1 'b.sh:2: comment'
+for planted in "awk '{ print } # hi'" "jq '.a # hi'" "awk -F '#' '{ print } # hi'" "jq --arg n '#1' '.a # hi'" "prog='{ print } # hi'; awk \"\$prog\"" \
+	"prog='.a # hi'; jq '.b | '\"\$prog\""; do
+	printf '%s\n' "$planted" >"$nc_repo/b.sh"
+	nc_expects 1 'b.sh:1: comment'
+done
+printf '%s\n' "awk -F '#' '{ print \"#\", /#/ }' '#file'" "jq --arg n '#1' '\"#\"' '#file'" "data='# a'; awk '{ print \"'\"\$data\"'\" }' \"\$data\"" >"$nc_repo/b.sh"
+nc_expects 0 'no comments in 4 files'
+rm "$nc_repo/b.sh" && mkdir -p "$nc_repo/.github" && printf '%s\n' 'a:' '  run: |' '    echo a # in a run block' 'b: 1' >"$nc_repo/.github/b.yml"
+nc_expects 1 '.github/b.yml:3: comment'
+rm "$nc_repo/.github/b.yml" && printf '{} // end of line\n' >"$nc_repo/b.jsonc"
+nc_expects 1 'b.jsonc:1: comment'
+rm "$nc_repo/b.jsonc" && printf 'x\n' >"$nc_repo/b.unknown"
+nc_expects 1 'b.unknown:0: a file type this check does not know'
+[ "$nc_ok" = 1 ] && pass "$(sed 's/^no-comments: //' "$tmp/nc-out"); the check notices each kind planted in a copy, and a file type it doesn't know"
+
 for f in .mcp.json bin settings.json; do
 	[ -e "$f" ] && fail "$f exists at the root"
 done
 
-# The agents: report-only, no CLAUDE.md, each naming the file it saves its
-# report to (a subagent doesn't see its own name, and the protocol asks for the
-# name its instructions give), and each with an exact copy of the review
-# protocol's one source.
-# Claude Code splits tools on commas and on spaces outside parentheses. What's
-# in parentheses doesn't narrow Agent in a subagent, so it's dropped, and Task
-# is the Agent tool's old name.
 tool_is() { printf '%s\n' "$tools" | sed 's/([^)]*)//g' | tr ', \t' '\n\n\n' | grep -Ex "$1" >/dev/null; }
 agents_ok=1
 brief_ok=1
@@ -95,22 +103,15 @@ for f in agents/*.md; do
 	tool_is 'Edit|Write|NotebookEdit|MultiEdit' && { fail "$name has a file-editing tool"; agents_ok=0; }
 	if tool_is 'Agent|Task'; then
 		case $name in adversarial-reviewer | security-reviewer | architecture-reviewer) ;; *) fail "$name has the Agent tool"; agents_ok=0 ;; esac
-		# An agent that can start the adjudicator must not start it when its
-		# brief says the caller adjudicates; the brief's check below reports it.
 		body "$f" | sed '/^## Review protocol$/,$d' | grep -qF 'Unless your brief says the caller adjudicates' || {
 			fail "$name starts the adjudicator even when its brief says the caller adjudicates"
 			brief_ok=0
 		}
-		# Claude Code ignores a type list on Agent in a subagent's tools, so
-		# only the agent's own words keep it to the adjudicator.
 		body "$f" | sed '/^## Review protocol$/,$d' | tr '\n' ' ' | grep -qF 'adjudicator is the only agent you ever start' || {
 			fail "$name has the Agent tool but its instructions don't say the adjudicator is the only agent it starts"
 			agents_ok=0
 		}
 	elif [ "$name" != adjudicator ]; then
-		# A reviewer that can't start the adjudicator has its description ask
-		# the main session to offer that check, since Claude reads the
-		# description when the reviewer reports.
 		grep -qF "This reviewer doesn't adjudicate its own findings, so once it reports, offer the user an independent check" "$tmp/fm" || {
 			fail "$name can't start the adjudicator, so its description must ask Claude to offer the user the adjudicator's check of each Critical or High finding"
 			agents_ok=0
@@ -129,15 +130,6 @@ for f in agents/*.md; do
 done
 [ "$agents_ok" = 1 ] && pass "agents: tools, omitClaudeMd, report file names and the review protocol's source"
 
-# Recipe blocks. An agent that writes scripts from fenced blocks in its own
-# file, each opened by ```<lang> file=<name> sha256=<digest>, refuses to run a
-# script whose digest differs, so a block edited without its digest silently
-# turns what the script measures into not_measured on every run. A
-# json code-health-snapshot block is the example a later compare reads: one
-# JSON object with the keys the agent defines, schema_version 1, and each
-# recipe's digest the one on its block. Blocks are cut out line by line, from
-# the opening fence to the next line that is exactly three backticks, as the
-# agent cuts them, and each line keeps its newline.
 if command -v sha256sum >/dev/null 2>&1; then
 	sha256() { sha256sum | cut -c1-64; }
 elif command -v shasum >/dev/null 2>&1; then
@@ -145,7 +137,7 @@ elif command -v shasum >/dev/null 2>&1; then
 else
 	sha256() { return 1; }
 fi
-fence_problems() { # <agent file> <scratch folder>: a line for each block that doesn't match
+fence_problems() {
 	rm -rf "$2" && mkdir "$2" || {
 		echo "can't make a folder to check its recipe blocks"
 		return
@@ -215,9 +207,6 @@ for f in agents/*.md; do
 		[ -n "$fence_first" ] || [ ! -s "$tmp/fence/list" ] || fence_first=$f
 	fi
 done
-# The check must notice one byte changed in a recipe block and one hex digit
-# changed in the snapshot's first recipe digest, each in a copy of the first
-# agent file that has both.
 if [ "$fence_ok" = 1 ] && [ -n "$fence_first" ]; then
 	LC_ALL=C awk 'f == 1 { c = substr($0, 1, 1); $0 = (c == "#" ? "%" : "#") substr($0, 2); f = 2 }
 		f == 0 && /^```[A-Za-z0-9_+-]* file=[^ ]+ sha256=[0-9a-f]+$/ { f = 1 } { print }' "$fence_first" >"$tmp/fence-block.md"
@@ -232,11 +221,6 @@ if [ "$fence_ok" = 1 ] && [ -n "$fence_first" ]; then
 fi
 [ "$fence_ok" = 1 ] && pass "agents' recipe blocks: $fence_blocks match the sha256 on their fences, and $fence_snaps code-health-snapshot example parses with the agent's keys, schema 1 and those digests${fence_first:+; the check notices a byte changed in a block and in a snapshot digest}"
 
-# An agent that denies Playwright MCP tools must deny each one under both the
-# bare server name `mcp__playwright__` and the plugin-bundled
-# `mcp__plugin_playwright_playwright__`, since a user can add the server either
-# way; an exact-name deny list that names a tool under only one prefix fails
-# open on the other.
 pw_ok=1
 for f in agents/*.md; do
 	name=${f#agents/}
@@ -252,9 +236,6 @@ for f in agents/*.md; do
 done
 [ "$pw_ok" = 1 ] && pass "Playwright tool denials name each tool under both server prefixes"
 
-# Orchestrate review tells each reviewer that it adjudicates, so the same
-# finding isn't adjudicated once per reviewer; the protocol, and every agent
-# with the Agent tool (checked in the loop above), must recognize that brief.
 grep -qF "The caller adjudicates: don't start the adjudicator." skills/orchestrate-review/SKILL.md || {
 	fail "skills/orchestrate-review/SKILL.md no longer gives reviewers the sentence \"The caller adjudicates: don't start the adjudicator.\""
 	brief_ok=0
@@ -265,10 +246,6 @@ grep -qF 'When your brief says the caller adjudicates' scripts/review-protocol.m
 }
 [ "$brief_ok" = 1 ] && pass "reviewers leave adjudication to orchestrate-review when its brief says so"
 
-# Programs that read verdicts, such as a push gate, read the last two lines of
-# a reviewer's reply, so the protocol must keep defining both (CLAUDE.md lists
-# them as public interface): the findings line, which its count command
-# prints, and the verdict line.
 if grep -qF 'printf "knackpack-findings/1: critical=%d high=%d medium=%d low=%d blocking=%d\n"' scripts/review-protocol.md &&
 	grep -qF '`knackpack-verdict/1: block`' scripts/review-protocol.md &&
 	grep -qF '`knackpack-verdict/1: pass`' scripts/review-protocol.md; then
@@ -276,8 +253,6 @@ if grep -qF 'printf "knackpack-findings/1: critical=%d high=%d medium=%d low=%d 
 else
 	fail "scripts/review-protocol.md no longer defines the knackpack-findings/1: line or the knackpack-verdict/1: line; programs that read verdicts depend on both, so restore them, or name the format change as breaking in the release notes and update this check"
 fi
-# The finding lines before them are public interface too, printed by the same
-# count command, and the protocol must say that the two lines above win.
 if grep -qF 'f[++nf] = "knackpack-finding/1 " o "}"' scripts/review-protocol.md &&
 	grep -qF 'every finding line the command printed, in order' scripts/review-protocol.md &&
 	grep -qF 'the findings line and the last line are authoritative' scripts/review-protocol.md; then
@@ -286,9 +261,6 @@ else
 	fail "scripts/review-protocol.md no longer defines the knackpack-finding/1 lines, or no longer says the findings and verdict lines outrank them; programs read them, so restore them, or name the format change as breaking in the release notes and update this check"
 fi
 
-# The coverage lines are public interface too: the count command prints them
-# before the finding lines, and the protocol must say they never change the
-# verdict.
 if grep -qF 'g[++ng] = o "}"' scripts/review-protocol.md &&
 	grep -qF 'every coverage line the command printed, in order' scripts/review-protocol.md &&
 	grep -qF 'for display, and never change the verdict' scripts/review-protocol.md; then
@@ -297,22 +269,12 @@ else
 	fail "scripts/review-protocol.md no longer defines the knackpack-coverage/1 lines, or no longer says they never change the verdict; programs read them, so restore them, or name the format change as breaking in the release notes and update this check"
 fi
 
-# zsh refuses a command whose unquoted *, ? or [ matches no file, and
-# reviewers didn't read grep's --include=*.go or an ID ending in ? as a glob,
-# so the shell paragraph names the characters and those cases.
 if grep -qF "quote every word holding \`*\`, \`?\` or \`[\` that the shell mustn't expand, such as \`grep -r --include='*.go'\`" scripts/review-protocol.md; then
 	pass "the review protocol names the glob characters to quote, with grep's --include as an example"
 else
 	fail "scripts/review-protocol.md no longer tells reviewers to quote words holding *, ? or [, such as grep's --include='*.go'; zsh fails on them unquoted when no file matches"
 fi
 
-# The findings line is public interface, so run the review protocol's own count
-# command on reports it must count, and on reports it must refuse rather than
-# print a wrong line for: an Earlier column first, a copy of the heading in a
-# code block, findings as a list, and a table of fixed findings below
-# `No findings.` count_case compares the findings line, the output's last
-# line; a refusal must print neither it nor a finding line. finding_case
-# compares the whole output, finding lines included.
 prog=$(awk '/^awk -F.[|]. .$/ { p = 1; next } p && /^}. <report-dir>/ { print "}"; exit } p' scripts/review-protocol.md)
 count_ok=1
 count_run() {
@@ -368,9 +330,6 @@ No findings.
 
 '"$row"'
 | F2 | High | yes | Confirmed | a.go:1 | fixed |'
-# The finding lines: a | escaped in a title, a line range, a Location that
-# names no file, one outside the repository, a cell listing two places, an
-# Earlier column, no findings, and a table past the 200-line cap.
 finding_case 'knackpack-finding/1 {"id":"F1","severity":"high","blocking":true,"path":"internal/auth/token.go","line":42,"endLine":48,"title":"Refresh token accepted after revocation | reuse","evidence":"confirmed"}
 knackpack-finding/1 {"id":"F2","severity":"low","blocking":false,"title":"`opts` named \"o\" in C:\\x","evidence":"unproven"}
 knackpack-findings/1: critical=0 high=1 medium=0 low=1 blocking=1' 'two findings, an escaped | and a Location of n/a' '## Findings table
@@ -399,8 +358,6 @@ finding_case "$want" '201 findings' '## Findings table
 
 '"$row"'
 '"$rows"
-# A title past 199 characters is cut without splitting a UTF-8 character,
-# whether this awk counts bytes or characters.
 long=$(awk 'BEGIN { for (i = 0; i < 150; i++) printf "\303\251" }')
 count_run '## Findings table
 
@@ -410,9 +367,6 @@ if command -v jq >/dev/null 2>&1 && ! printf '%s\n' "$got" | sed -n 's/^knackpac
 	fail "the review protocol's count command didn't cut a long title to at most 199 whole characters: $got"
 	count_ok=0
 fi
-# The coverage lines: printed before the finding lines, one per row of the
-# requirements coverage table, with evidence required unless not verified, a
-# note cut to 200 characters, at most 100 lines and each at most 1,024 bytes.
 cov='## Requirements coverage
 
 | ID | Status | Evidence | Note |
@@ -489,8 +443,6 @@ finding_case "$want" '101 requirements' "$cov"'
 ## Findings table
 
 No findings.'
-# A note past 200 characters is cut without splitting a UTF-8 character, and
-# a note that would take a line past 1,024 bytes is dropped.
 note=$(awk 'BEGIN { for (i = 0; i < 250; i++) printf "\303\251" }')
 path=$(awk 'BEGIN { for (i = 0; i < 900; i++) printf "b" }')
 count_run "$cov"'
@@ -515,9 +467,6 @@ elif [ "$count_ok" = 1 ]; then
 	pass "the review protocol's count command counts or refuses each sample report, and prints each sample's coverage and finding lines"
 fi
 
-# Agents cite the review protocol's steps by number, as in "the copy from step
-# 7 of the review protocol", so its nine steps keep their numbers and opening
-# words. To renumber or rename one, first update each agent that cites it.
 steps=$(sed -n 's/^\*\*\([0-9][0-9]*\. [^*]*\)\*\*.*/\1/p' scripts/review-protocol.md | sed 's/\.$//')
 want=$(printf '%s\n' '1. Make a scratch folder' '2. Record the starting state' '3. Find the base' '4. Read the change' \
 	'5. Read the guidance yourself' "6. Decide whether you may run the change's code" '7. Experiment only in a copy' '8. Finish' \
@@ -528,10 +477,6 @@ else
 	fail "scripts/review-protocol.md's numbered steps changed, but the agents cite them by number: update each agent that cites a moved or renamed step, then this check's list. Steps now: $(printf '%s' "$steps" | tr '\n' '|')"
 fi
 
-# Every knackpack:<name> and `<name>-reviewer` in the docs, agents, skills and
-# eval cases is an agent or skill that exists (or, for the second form, an eval
-# tag), since Claude Code has no alias for an old agent name. A name in plain
-# prose, without either form, isn't caught.
 refs_ok=1
 eval_tags=" $(sed -n 's/^tags:[[:space:]]*\[\(.*\)\][[:space:]]*$/\1/p' evals/*/prompt.md | tr ',' ' ' | tr -s ' \n' '  ') "
 for ref in $(grep -rhoE --exclude-dir=results 'knackpack:[a-z0-9-]+|`[a-z0-9-]+-reviewer`' README.md docs/*.md .claude/CLAUDE.md agents skills evals | sort -u); do
@@ -543,16 +488,11 @@ for ref in $(grep -rhoE --exclude-dir=results 'knackpack:[a-z0-9-]+|`[a-z0-9-]+-
 done
 [ "$refs_ok" = 1 ] && pass "mentions of knackpack's agents and skills name ones that exist"
 
-# Keys: Claude Code ignores a frontmatter or hook key it doesn't know without
-# a word, so one that isn't documented fails here. Plugin agents can't use
-# hooks, mcpServers, permissionMode or initialPrompt, so those fail too.
-# A skill may use the Agent Skills format's six keys and Claude Code's own,
-# which claude.ai uploads, the Skills API and the format's validator reject.
 spec_skill_keys='name description license compatibility metadata allowed-tools'
 claude_skill_keys='when_to_use argument-hint arguments disable-model-invocation user-invocable disallowed-tools model effort context agent background hooks paths shell'
 skill_keys="$spec_skill_keys $claude_skill_keys"
 agent_keys='name description tools disallowedTools model maxTurns autoCompactWindow skills memory background omitClaudeMd effort isolation color experimental'
-unknown_keys() { # <file> <keys>
+unknown_keys() {
 	frontmatter "$1" | sed -n 's/^\([^[:space:]#][^:]*\):.*/\1/p' | while read -r k; do
 		case " $2 " in *" $k "*) ;; *) printf '%s ' "$k" ;; esac
 	done
@@ -580,23 +520,13 @@ else
 fi
 [ "$keys_ok" = 1 ] && pass "frontmatter and hooks.json keys"
 
-# The reviewer catalog, agents/catalog.json, which programs that run the
-# reviewers read (knackpack-catalog/1 in docs/reading-from-a-tool.md): one entry per agent
-# file, named as its frontmatter is, in the format's fields and types and
-# nothing else, so no tool list or permission gets into it. Its network and
-# browser needs follow each agent's tools. Its path patterns must compile
-# under Go's regexp, which is RE2, the dialect its readers are promised, and
-# select for sample paths exactly the reviewers listed below for them.
 catalog=agents/catalog.json
 cat_ok=1
 cat_fail() {
 	fail "$catalog: $1"
 	cat_ok=0
 }
-# Prints a line for each agent file without an entry, entry without an agent
-# file, and agent file whose frontmatter name isn't its file name, for the
-# agent files and catalog.json in <dir>.
-catalog_drift() { # <dir>
+catalog_drift() {
 	jq -r '.agents[]?.name | strings' "$1/catalog.json" 2>/dev/null | LC_ALL=C sort >"$tmp/cat-names"
 	: >"$tmp/cat-files"
 	for f in "$1"/*.md; do
@@ -620,9 +550,6 @@ elif ! jq -e 'type == "object"' "$catalog" >/dev/null 2>&1; then
 else
 	catalog_drift agents >"$tmp/cat-drift"
 	while IFS= read -r line; do cat_fail "$line"; done <"$tmp/cat-drift"
-	# The drift check must notice an agent file removed, renamed with its
-	# name, or renamed alone; each case runs on a copy in the temp folder,
-	# with the first agent file as the one removed or renamed.
 	for f in agents/*.md; do
 		a=${f#agents/}
 		a=${a%.md}
@@ -639,7 +566,6 @@ else
 		[ -n "$(catalog_drift "$tmp/drift-$c")" ] || cat_fail "the drift check didn't notice an agent file $c"
 		rm -rf "$tmp/drift-$c"
 	done
-	# Every key is one the format defines, with its type and allowed values.
 	jq -r '
 		def strs: type == "array" and all(.[]; type == "string");
 		((keys - ["format", "agents"])[] | "has the key \(.), which knackpack-catalog/1 does not define"),
@@ -678,7 +604,6 @@ else
 			end)
 	' "$catalog" >"$tmp/cat-schema" 2>&1
 	while IFS= read -r line; do cat_fail "$line"; done <"$tmp/cat-schema"
-	# needs.network and needs.browser say what each agent's tools let it use.
 	jq -r '.agents[]? | "\(.name) \(.needs.network) \(.needs.browser)"' "$catalog" >"$tmp/cat-needs" 2>/dev/null
 	for f in agents/*.md; do
 		name=${f#agents/}
@@ -694,12 +619,6 @@ else
 fi
 [ "$cat_ok" = 1 ] && pass "$catalog: an entry for each of the $n agent files, in knackpack-catalog/1's fields; the drift check notices an agent file removed or renamed"
 
-# The path patterns, and the reviewers each sample path must select: every
-# file type the catalog's patterns name for a reviewer is a sample here, with
-# the full set of path-based reviewers that file brings in, and a few paths
-# bring in none. Orchestrate review chooses reviewers from the change itself
-# rather than from these patterns, which are for programs that read the
-# catalog. A file type added to a pattern needs a sample here.
 pat_ok=1
 pat_fail() {
 	fail "$catalog paths: $1"
@@ -841,8 +760,6 @@ EOF
 		(cd "$tmp/catgo" && env GOFLAGS= GOWORK=off GOTOOLCHAIN=local go run . "$tmp/cat-pats" "$tmp/cat-samples") >"$tmp/cat-got" 2>"$tmp/cat-goerr" ||
 			{ [ -s "$tmp/cat-goerr" ] && pat_fail "the Go check didn't run: $(head -c 300 "$tmp/cat-goerr")"; }
 	else
-		# Without Go, reject what RE2 lacks, lookaround and backreferences,
-		# and match with grep -E, whose dialect the patterns keep to.
 		how='grep -E, without Go: lookaround and backreferences rejected, not compiled as RE2'
 		by='the check without Go'
 		grep -E '\(\?<?[=!]|\\[1-9]' "$tmp/cat-pats" | while IFS="$tab" read -r a p; do
@@ -875,23 +792,13 @@ else
 	fail "$catalog paths weren't checked: jq isn't installed or can't read the catalog"
 fi
 
-# The help command's map, the "## Map" section of skills/help/SKILL.md, which
-# answers which skill or agent fits a request. It holds the map in its own
-# file, since a skill can't count on reading the plugin's other files, so it
-# would fall behind silently. Each entry is a line "- `<name>` (<kind>)": one
-# for each agent in agents/catalog.json, as agent; each skill folder whose
-# SKILL.md has disable-model-invocation: true, which starts only when typed,
-# as command; and each other skill folder, as skill. A name missing, extra,
-# listed twice or of the wrong kind fails.
 help_map=skills/help/SKILL.md
 help_ok=1
 help_fail() {
 	fail "$help_map: $1"
 	help_ok=0
 }
-# Prints a line for each difference between the map in <skills>/help/SKILL.md
-# and the skill folders in <skills> with the catalog <catalog>.
-help_map_drift() { # <skills> <catalog>
+help_map_drift() {
 	awk '/^## / { m = ($0 ~ /^## Map[[:space:]]*$/); next }
 		m && /^- `[a-z0-9-]+` \((skill|command|agent)\)/ {
 			s = $0; sub(/^- `/, "", s); k = s; sub(/`.*/, "", s); sub(/^[^(]*\(/, "", k); sub(/\).*/, "", k); print s, k
@@ -917,9 +824,6 @@ elif [ ! -f "$help_map" ]; then
 else
 	help_map_drift skills "$catalog" >"$tmp/help-drift"
 	while IFS= read -r line; do help_fail "$line"; done <"$tmp/help-drift"
-	# The check must notice an entry removed (the catalog's first agent's),
-	# one added that nothing has, and one of the wrong kind (help's own), each
-	# on a copy of skills/ in the temp folder.
 	ha=$(jq -r '.agents[0].name // empty' "$catalog" 2>/dev/null)
 	for hc in removed extra kind; do
 		hd="$tmp/help-$hc"
@@ -936,10 +840,6 @@ else
 fi
 [ "$help_ok" = 1 ] && pass "$help_map: its map has one entry, of the right kind, for each agent in $catalog and each skill folder; the check notices an entry removed, added or of the wrong kind"
 
-# The counts of skills, agents and hooks in the README and the pages under
-# docs/, and the number of agent files CLAUDE.md says carry the review
-# protocol. A notes branch leaves them to the step that combines it with the
-# others.
 words='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'
 word() { set -- "$1" $words; i=$1; shift; [ "$i" -ge 1 ] && [ "$i" -le 20 ] && eval "printf '%s' \"\${$i}\"" || printf '%s' "$i"; }
 skills_n=$(find skills -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')
@@ -962,9 +862,7 @@ done <"$tmp/counts"
 [ -s "$tmp/counts" ] || [ "$notes" = 1 ] || { fail "README.md and docs/ name no counts of skills, agents or hooks"; counts_ok=0; }
 [ "$counts_ok" = 1 ] && pass "counts in README.md and docs/: $skills_n skills, $n agents, $hooks_n hooks"
 
-# Every page under docs/ is linked from docs/README.md, the index the README
-# points to, so a new page can't sit where no reader finds it.
-docs_unlinked() { # <folder>: prints each page there that its README.md doesn't link
+docs_unlinked() {
 	for df in "$1"/*.md; do
 		dp=${df##*/}
 		[ "$dp" = README.md ] && continue
@@ -980,7 +878,6 @@ else
 		fail "docs/$dp isn't linked from docs/README.md"
 		idx_ok=0
 	done
-	# It must notice a page nobody links and a link removed, each on a copy.
 	mkdir "$tmp/idx" && cp docs/*.md "$tmp/idx/" && printf '# Unlinked\n' >"$tmp/idx/zz-unlinked.md"
 	docs_unlinked "$tmp/idx" | grep -qx zz-unlinked.md || { fail "docs index: the check didn't notice a page docs/README.md doesn't link"; idx_ok=0; }
 	rm -f "$tmp/idx/zz-unlinked.md"
@@ -990,14 +887,10 @@ else
 fi
 [ "$idx_ok" = 1 ] && pass "docs/README.md links every page under docs/; the check notices a page left out or a link removed"
 
-# docs/settings.md lists every KNACKPACK_* variable that a hook, script, skill
-# or agent names, and names none that they don't, so a new switch can't ship
-# undocumented and a removed one doesn't stay on the page. A name followed by
-# a \u escape is a test spelling a longer name with JSON escapes, not a name.
-knackpack_names() { # <path>...: the KNACKPACK_* names the files hold, one per line
+knackpack_names() {
 	grep -rhoE 'KNACKPACK_[A-Z0-9_]+(\\u)?' "$@" 2>/dev/null | grep -v '\\u$' | LC_ALL=C sort -u
 }
-settings_drift() { # <settings page> <path>...: prints each name only one side holds
+settings_drift() {
 	sd_page=$1
 	shift
 	knackpack_names "$@" >"$tmp/set-src"
@@ -1015,8 +908,6 @@ else
 		fail "settings: $line"
 		set_ok=0
 	done <"$tmp/set-drift"
-	# It must notice a name the page lacks and a name nothing reads, each on a
-	# copy. The made-up name is split so this file doesn't name it.
 	set_fake=KNACKPACK"_ZZ_NOT_A_SETTING"
 	mkdir "$tmp/set" && printf 'x=${%s:-}\n' "$set_fake" >"$tmp/set/new.sh"
 	settings_drift docs/settings.md hooks scripts skills agents "$tmp/set" | grep -q "^missing from docs/settings.md: $set_fake\$" ||
@@ -1027,39 +918,27 @@ else
 fi
 [ "$set_ok" = 1 ] && pass "docs/settings.md lists every KNACKPACK_* name in hooks/, scripts/, skills/ and agents/, and no other; the check notices a name missing or extra"
 
-# No email addresses but reserved example ones, in tracked files and in new
-# files not added yet.
 emails=$(git ls-files -z --cached --others --exclude-standard | xargs -0 grep -hoE '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}' 2>/dev/null |
 	grep -vE '@example\.(com|org|net)$|^git@github\.com$' | sort -u | tr '\n' ' ')
 if [ -n "$emails" ]; then fail "email addresses in files git tracks or would add: $emails"; else pass "no email addresses"; fi
 
-# Every eval case loads and is complete: a prompt, frontmatter and grader keys
-# from the documented lists (the runner rejects an unknown key, but only once
-# the run starts), a fixture that exists and parses, grader regexes that
-# compile as JavaScript, and at least one grader, so a half-written case fails
-# here and not half an hour into a run.
 case_keys='schema_version name description tags plugins runs expected_outcome model max_turns timeout_seconds allowed_tools append_system_prompt env'
 yaml_keys='schema_version name description tags plugins runs expected_outcome context scaffold_script history_file add_dirs execution prompt model max_turns timeout_seconds allowed_tools append_system_prompt env graders'
 grader_keys='type weight arm pattern flags match target tool input_match min max before after path exists criteria focus baseline_file'
 grader_types='regex tool_used tool_order file_exists llm baseline'
-# A YAML scalar without its quotes or, when unquoted, its trailing comment.
-# (BSD sed reads a label to the end of the line, so `b` gets its own -e.)
 unquote() {
 	sed -e '/^"/{' -e 's/^\("[^"]*"\).*/\1/' -e 's/^"//' -e 's/"$//' -e b -e '}' \
 		-e "/^'/{" -e "s/^\\('.*'\\)[^']*\$/\\1/" -e "s/^'//" -e "s/'\$//" -e "s/''/'/g" -e b -e '}' \
 		-e 's/[[:space:]]#.*$//' -e 's/[[:space:]]*$//'
 }
-value() { sed -n "s/^[[:space:]]*$1:[[:space:]]*//p" | unquote; } # <key>, at any depth, from YAML on stdin
-# Frontmatter keys whose plain, unquoted value holds ": " or ends in ":", which
-# YAML can't parse; the runner then refuses to load the case and runs the rest
-# without it.
+value() { sed -n "s/^[[:space:]]*$1:[[:space:]]*//p" | unquote; }
 colon_values() {
 	frontmatter "$1" | awk '/^[A-Za-z_][A-Za-z0-9_]*:[[:space:]]/ {
 		v = $0; sub(/^[^:]*:[[:space:]]*/, "", v)
 		if (v !~ /^["\047[{|>]/ && v ~ /: |:$/) { k = $0; sub(/:.*/, "", k); printf "%s ", k }
 	}'
 }
-unknown_yaml_keys() { # <file> <keys>: keys at any depth that aren't in the list, skipping block scalars
+unknown_yaml_keys() {
 	awk '
 		function indent(s) { match(s, /^ */); return RLENGTH }
 		inblock && (NF == 0 || indent($0) > bi) { next }
@@ -1068,7 +947,6 @@ unknown_yaml_keys() { # <file> <keys>: keys at any depth that aren't in the list
 			k = $0; sub(/^ *(- +)?/, "", k); sub(/:.*/, "", k); print k
 			if ($0 ~ /: *[|>][-+0-9]* *(#.*)?$/) { inblock = 1; bi = indent($0) }
 		}' "$1" | while read -r k; do
-		# execution.env's keys are variable names, which must start with EVAL_.
 		case $k in EVAL_*) continue ;; esac
 		case " $2 " in *" $k "*) ;; *) printf '%s ' "$k" ;; esac
 	done
@@ -1104,7 +982,6 @@ for d in evals/*/; do
 		[ -f "$g" ] || continue
 		t=$(frontmatter "$g" | value type)
 		case " $grader_types " in *" $t "*) ;; *) fail "$g has type '$t', not one of: $grader_types"; evals_ok=0 ;; esac
-		# Each type's own key, without which the grader can't grade.
 		case $t in
 		regex) need=pattern ;; tool_used) need=tool ;; tool_order) need="before after" ;; file_exists) need=path ;; baseline) need=baseline_file ;; *) need= ;;
 		esac
@@ -1136,8 +1013,6 @@ note=
 [ -n "$have_bash" ] || note="$note, fixtures not parsed: no bash"
 [ -n "$have_node" ] || note="$note, regexes not compiled: no node"
 ncases=$(find evals -mindepth 1 -maxdepth 1 -type d ! -name results ! -name '.*' | wc -l | tr -d ' ')
-# The Limitations page, docs/limitations.md, names the suite's size, which a
-# notes branch leaves to the step that combines it with the others.
 if [ "$notes" = 1 ]; then
 	notes_skipped="$notes_skipped, docs/limitations.md's count of eval cases"
 else
@@ -1145,15 +1020,7 @@ else
 fi
 [ "$evals_ok" = 1 ] && pass "eval cases: $ncases complete$note"
 
-# The eval table in .claude/CLAUDE.md's "Before you publish" and the
-# maintainer's eval commands are two copies that must change together, so each
-# tag in the table needs a command, each command's tag a row, and each command
-# the row's options and grants. scripts/eval-table.awk reads the table, for
-# this check and for scripts/eval-picker.sh, and says how a row's cells are
-# read. The commands are the "claude plugin eval" lines of
-# docs/development.md, the Local Development page. Prints a line for each
-# difference.
-eval_table_drift() { # <CLAUDE.md> <file with the commands> [<its section that holds them>]
+eval_table_drift() {
 	LC_ALL=C awk -f scripts/eval-table.awk "$1" >"$tmp/et-table"
 	awk -v sect="${3-}" '
 		sect != "" && /^## / { on = (substr($0, 4) == sect); next }
@@ -1192,20 +1059,12 @@ while IFS= read -r line; do
 	fail "eval table and commands: $line"
 	et_ok=0
 done <"$tmp/et-drift"
-# It must notice a row gone from the table and a command gone from the
-# commands, each on a copy with the first one removed.
 awk '/^## / { on = ($0 ~ /^## Before you publish/) } on && !gone && /^[[:space:]]*\|.*`/ { gone = 1; next } 1' .claude/CLAUDE.md >"$tmp/et-claude"
 [ -n "$(eval_table_drift "$tmp/et-claude" "$et_src" "$et_sect")" ] || { fail "eval table and commands: the drift check didn't notice a row removed from the table"; et_ok=0; }
 awk -v sect="$et_sect" '/^## / { on = (substr($0, 4) == sect) } (sect == "" || on) && !gone && /^claude plugin eval / { gone = 1; next } 1' "$et_src" >"$tmp/et-docs"
 [ -n "$(eval_table_drift .claude/CLAUDE.md "$tmp/et-docs" "$et_sect")" ] || { fail "eval table and commands: the drift check didn't notice a command removed from $et_src"; et_ok=0; }
 [ "$et_ok" = 1 ] && pass "eval table in .claude/CLAUDE.md: each tag, option and grant matches a command in $et_src, and each command's tag has a row; the drift check notices a row or a command removed"
 
-# The eval picker's map from files to eval tags, kept in scripts/eval-picker.sh
-# alone, must give every skill, agent and hook an entry of its own rather than
-# the broad fallback, name only tags with a row in the eval table, and map the
-# review protocol, which every agent carries, to every tag an agent maps to
-# apart from trigger. It must notice a skill the map doesn't name, and the
-# picker must parse under each shell and run on a change.
 pick_ok=1
 if ! sh scripts/eval-picker.sh --tags scripts/review-protocol.md skills/zz-not-in-the-map/SKILL.md \
 	skills/*/SKILL.md agents/*.md hooks/*.sh >"$tmp/pick" 2>"$tmp/pick-err"; then
@@ -1232,12 +1091,7 @@ done
 sh scripts/eval-picker.sh HEAD >/dev/null 2>"$tmp/pick-err" || { fail "eval picker failed on the change since HEAD: $(head -c 300 "$tmp/pick-err")"; pick_ok=0; }
 [ "$pick_ok" = 1 ] && pass "eval picker's map: every skill, agent and hook has its own entry, every tag a row in the eval table, and the review protocol maps to every agent's tags; the check notices a skill the map doesn't name"
 
-# A fixture's file names in an agent or skill. A case shows a rule carries over
-# only if the agent works the answer out; an agent that names the exact file
-# one case builds has been taught that case. This checks the names that only
-# one fixture writes with cat or tee, apart from standard ones that many
-# projects share, which go in the list below.
-if [ "$fast" = 0 ]; then # about 40 seconds, so --fast skips it
+if [ "$fast" = 0 ]; then
 standard_names=' .env.example .golangci.yml conftest.py email.py glossary.md kustomization.yaml REVIEW.md SECURITY.md '
 for f in evals/*/fixture.sh; do
 	grep -o -E '(cat|tee)[[:space:]]+>?[[:space:]]*["'\'']?[A-Za-z0-9_./-]+' "$f" |
@@ -1255,24 +1109,8 @@ if [ -n "$leaks" ]; then
 else
 	pass "no eval fixture's file names in agents or skills"
 fi
-fi # end of what --fast skips
+fi
 
-# Trigger coverage. Claude starts an agent, or a skill without
-# disable-model-invocation: true, on its own, from its description alone, so
-# each needs a case where a request should start it and one where a similar
-# request shouldn't. A case says which by a "starts:knackpack:<name>" or
-# "quiet:knackpack:<name>" tag in prompt.md, quoted, since libyaml (PyYAML,
-# Ruby) won't read a colon inside a plain value in [...]. A grader must back
-# each tag: a tool_used or tool_order grader on the Skill tool for a skill or
-# the Agent tool for an agent, whose input_match names it, with max: 0 for
-# quiet. For quiet, an Agent grader with max: 0 that matches any knackpack
-# agent ('knackpack:' or no input_match) backs an agent's tag too. Every
-# grader that names one that way needs the case's tag, so the tags are the
-# whole of what the graders check, and scripts/trigger-gate.sh, which runs a
-# changed description's cases before a push, finds them by these tags. A
-# component still missing either kind is listed in evals/trigger-gaps.txt,
-# which may only shrink: one missing a kind and not listed fails, and so does
-# one listed that now has both.
 trig_ok=1
 gaps=evals/trigger-gaps.txt
 for f in skills/*/SKILL.md; do
@@ -1281,7 +1119,6 @@ for f in skills/*/SKILL.md; do
 	printf 'Skill knackpack:%s\n' "${n%/SKILL.md}"
 done >"$tmp/trig-comps"
 for f in agents/*.md; do n=${f#agents/}; printf 'Agent knackpack:%s\n' "${n%.md}"; done >>"$tmp/trig-comps"
-# Each grader that checks a tool starts or stays quiet: <case> <starts|quiet> <tool> <input_match>.
 awk '
 	function uq(v, q) {
 		q = substr(v, 1, 1)
@@ -1312,7 +1149,6 @@ awk '
 		else if (k == "min") mn = uq(v); else if (k == "max") mx = uq(v); else if (k == "before") b = v
 	}
 	END { flush() }' evals/*/graders/*.md >"$tmp/trig-graders"
-# What each grader checks about a component: <case> <kind> <component> <named|any>.
 awk -F '\t' '
 	NR == FNR { split($0, a, " "); tool[++n] = a[1]; comp[n] = a[2]; next }
 	{ for (i = 1; i <= n; i++) {
@@ -1321,7 +1157,6 @@ awk -F '\t' '
 		if ($4 ~ ("(^|[^a-z0-9-])" s "([^a-z0-9-]|$)")) print $1, $2, comp[i], "named"
 		else if ($2 == "quiet" && $3 == "Agent" && ($4 == "" || $4 == "knackpack:")) print $1, $2, comp[i], "any"
 	} }' "$tmp/trig-comps" "$tmp/trig-graders" | sort -u >"$tmp/trig-claims"
-# The tags: <case> <kind> <component>.
 awk '
 	FNR == 1 { n = 0; c = FILENAME; sub(/^evals\//, "", c); sub(/\/.*/, "", c) }
 	/^---[[:space:]]*$/ { n++; next }
@@ -1369,16 +1204,6 @@ if [ "$trig_ok" = 1 ]; then
 	pass "trigger coverage: $((ncomp - ngap)) of $ncomp skills and agents Claude starts on its own have a starts: and a quiet: case; $gaps lists the other $ngap"
 fi
 
-# The Agent Skills format (https://agentskills.io/specification) for each
-# skill: a name of 1 to 64 lowercase letters, digits and single hyphens between
-# them, the same as its folder; a description of 1 to 1,024 characters; and a
-# compatibility of 1 to 500 when there is one. claude plugin validate checks
-# none of this: in Claude Code 2.1.316 it warns only when the description is
-# missing. Knackpack's own rule on top keeps the values readable here exactly
-# as YAML reads them: each frontmatter line is one `key: value`, with no key
-# twice, and a value is either double-quoted without escapes, single-quoted, or
-# plain and free of what YAML would read differently: a leading indicator such
-# as `[`, `>` or `-`, a `: ` or ` #` inside, or a `:` at the end.
 spec_ok=1
 for f in skills/*/SKILL.md; do
 	bad=$(frontmatter "$f" | awk '
@@ -1410,7 +1235,6 @@ for f in skills/*/SKILL.md; do
 done
 [ "$spec_ok" = 1 ] && pass "Agent Skills format: names, descriptions and one-line frontmatter"
 
-# Skill sizes: compaction keeps about the first 5,000 tokens of each skill.
 for f in skills/*/SKILL.md; do
 	c=$(chars <"$f")
 	[ "$c" -lt 19000 ] || fail "$f is $c characters, over 19,000"
@@ -1418,12 +1242,6 @@ done
 c=$(body skills/track-intent/SKILL.md | chars)
 if [ "$c" -lt 8500 ]; then pass "skill sizes (track-intent body $c characters)"; else fail "track-intent's body is $c characters, over 8,500"; fi
 
-# Visualize's page palette, the :root block in its skill, keeps the contrast
-# the skill promises, by WCAG 2.2's relative-luminance formula: every text
-# colour at least 4.5:1 on every background (--page, --card and each -bg tint,
-# 1.4.3) and --line at least 3:1 on each (1.4.11). Every other colour counts as
-# text, so a new one is checked too, and a missing one fails, so a rename can't
-# skip it. A colour edit that breaks contrast fails here before any eval runs.
 palette=$(sed -n '/^```css$/,/^```$/p' skills/visualize/SKILL.md | sed -n '/^:root {$/,/^}$/p')
 measured=$(printf '%s\n' "$palette" | LC_ALL=C awk '
 	function hexval(h, i) { return (index("0123456789abcdef", substr(h, i, 1)) - 1) * 16 + index("0123456789abcdef", substr(h, i + 1, 1)) - 1 }
@@ -1485,11 +1303,6 @@ EOF
 	pass "visualize palette: $texts text colours at least 4.5:1 on $backgrounds backgrounds (lowest $text_low:1, $text_low_pair), --line at least $line_low:1"
 fi
 
-# Text the hook relies on, as the skills write it. The skills that save files
-# use one fallback folder, in the same words, and the hook tests below take its
-# name from them: the hook leaves that folder out of a turn's work and looks
-# there for the checkpoint after a compaction. The record layout holds the
-# strings the hook reads a record by.
 contract_ok=1
 IFS= read -r save_folder <<'EOF'
 the session scratchpad named in your system prompt, if there is one. Otherwise run `printenv TMPDIR` once (use `/tmp` if it prints nothing) and use the folder `claude-${CLAUDE_SESSION_ID}` inside it, writing the folder's full path literally in every later command. Create it with `mkdir -p -m 700 <folder>`, then check it with `[ -d <folder> ] && [ ! -L <folder> ] && [ -O <folder> ] && chmod 700 <folder>`; if the check fails, stop and tell the user.
@@ -1508,32 +1321,17 @@ for s in '# Intent record: ' '- Status: active | paused | stopped | done' '## As
 done
 [ "$contract_ok" = 1 ] && pass "the skills' save folder and record layout match what the hook reads"
 
-# From here to the conflict-marker check, the tests that run the hooks and
-# scripts under each shell take minutes, so --fast skips them, with the checks
-# that share their result lines, apart from the two things kept between the
-# guards below: the checkpoint reply's check and higher, which the version
-# check uses.
 if [ "$fast" = 0 ]; then
-# The hook, under every shell at hand: silent, always exit 0, and its rules
-# output under the 10,000-character cap even with long paths.
 command -v dash >/dev/null 2>&1 || fail "dash isn't installed, so the hook can't be tested under it"
 shells=
 for s in dash sh bash; do command -v "$s" >/dev/null 2>&1 && shells="$shells $s"; done
-# The paths the hook prints have fixed lengths, whatever the checkout's and
-# TMPDIR's, so the size checks measure the same everywhere. The hook prints its
-# own root, resolved with pwd -P, so it runs from a copy of the files it reads
-# at a 100-character root, longer than an installed copy's (about 68), and the
-# state folder and project sit in a folder of 172 characters. Each is built on
-# the resolved TMPDIR, since git resolves the project's path too.
-pad() { awk -v n="$1" -v min="$2" 'BEGIN { if (n < min) n = min; while (n-- > 0) printf "a" }'; } # <length> <minimum>
+pad() { awk -v n="$1" -v min="$2" 'BEGIN { if (n < min) n = min; while (n-- > 0) printf "a" }'; }
 real=$(CDPATH='' cd -- "$tmp" && pwd -P)
 plug=$real/$(pad $((99 - ${#real})) 1)
 hook=$plug/hooks/track-intent.sh
 mkdir -p "$plug/hooks" "$plug/skills/track-intent" "$plug/.claude-plugin" && cp hooks/track-intent.sh "$plug/hooks/" &&
 	cp skills/track-intent/SKILL.md "$plug/skills/track-intent/" && cp .claude-plugin/plugin.json "$plug/.claude-plugin/" ||
 	fail "couldn't copy the hook to test it"
-# A repository's records folder is named after a cksum of its path, 1 to 10
-# digits long, so the last letter is the first that gives all 10.
 long=$real/$(pad $((170 - ${#real})) 19)
 for c in b c d e f g h i j k l m n o p q r s t u v w x y z; do
 	h=$(printf '%s' "$long$c/project/.git" | cksum | cut -d ' ' -f 1)
@@ -1541,9 +1339,6 @@ for c in b c d e f g h i j k l m n o p q r s t u v w x y z; do
 done
 long=$long$c
 mkdir -p "$long/project" "$long/state" "$tmp/home"
-# The project is a git repository with a worktree, as most users' are, and
-# HOME is a fresh folder, so the user's git config doesn't apply. Both come
-# back before the version check, which needs the user's git ignores.
 real_home=$HOME
 nosystem=${GIT_CONFIG_NOSYSTEM-}
 export HOME="$tmp/home" GIT_CONFIG_NOSYSTEM=1
@@ -1552,7 +1347,7 @@ git -C "$long/project" init -q && git -C "$long/project" -c user.name=check -c u
 	git -C "$long/project" -c user.name=check -c user.email=check@example.com commit -q -m tracked &&
 	git -C "$long/project" worktree add -q "$long/worktree" 2>/dev/null || fail "couldn't make a git repository and worktree to test the hook in"
 sid=00000000-0000-0000-0000-000000000000
-run() { # <shell> <mode> <event> [state] [project]
+run() {
 	printf '%s' "$3" | env -u KNACKPACK_INTENT -u CLAUDE_CODE_ENTRYPOINT CLAUDE_CODE_SESSION_ATTENDED=1 \
 		XDG_STATE_HOME="${4:-$long/state}" CLAUDE_PROJECT_DIR="${5:-$long/project}" \
 		"$1" "$hook" "$2" >"$tmp/out" 2>"$tmp/err"
@@ -1563,7 +1358,6 @@ run() { # <shell> <mode> <event> [state] [project]
 	fi
 }
 event="{\"session_id\":\"$sid\",\"source\":\"startup\",\"prompt\":\"hi\",\"tool_input\":{\"file_path\":\"$long/project/a.md\"},\"last_assistant_message\":\"Noted: x\"}"
-# The end of a turn whose final message claims nothing, and a final message.
 done_event="{\"session_id\":\"$sid\",\"stop_hook_active\":false,\"last_assistant_message\":\"Done.\"}"
 said() { printf '{"session_id":"%s","stop_hook_active":false,"last_assistant_message":"%s"}' "$sid" "$1"; }
 version=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' .claude-plugin/plugin.json)
@@ -1591,15 +1385,11 @@ for s in $shells; do
 				fail "hook rules output is $size bytes with a ${#plug}-character plugin root and ${#long}-character paths; keep it under 9,900"
 				hook_ok=0
 			fi
-			# A compaction can re-attach an older copy of the skill, so the
-			# rules say which version they are.
 			head -n 1 "$tmp/out" | grep -qF "from knackpack $version, replace any older copy" ||
 				{ fail "hook rules under $s don't start with the plugin's version: $(head -n 1 "$tmp/out")"; hook_ok=0; }
 		fi
 	done
 	run "$s" prompt '' || hook_ok=0
-	# Files skills save in Claude Code's scratchpad or knackpack's fallback
-	# folder don't count as work.
 	for f in "/tmp/claude-501/-proj/$sid/scratchpad/PLAN.md" "/tmp/$fallback$sid/PLAN.md"; do
 		run "$s" prompt "$event" && run "$s" tool "{\"session_id\":\"$sid\",\"tool_input\":{\"file_path\":\"$f\"}}" &&
 			run "$s" stop "$done_event" && run "$s" prompt "$event" || hook_ok=0
@@ -1608,9 +1398,6 @@ for s in $shells; do
 			hook_ok=0
 		fi
 	done
-	# Updating the record counts as a record edit, also when the state path
-	# isn't in the normalized form Claude Code hands hooks, and a look-alike
-	# path beside the record doesn't.
 	rec=$(env XDG_STATE_HOME="$long/state" "$s" "$hook" manual "$sid" "$long/project" 2>/dev/null | sed -n 's/^- Current record: `\(.*\)` .*/\1/p')
 	[ -n "$rec" ] || { fail "hook manual under $s doesn't print the record's path"; hook_ok=0; }
 	for st in "$long/state" "$long/state/" "$long//state" "$long/./state" "/$long/state"; do
@@ -1630,11 +1417,8 @@ for s in $shells; do
 		fail "hook under $s counts an edit of a file named after the record as a record update"
 		hook_ok=0
 	fi
-	# A record changed with a shell command still counts as updated, and a
-	# plain claim of an update that didn't happen is caught like "Noted:".
 	run "$s" prompt "$event" && printf '%s\n' '- 2026-10-30: changed by a shell command' >>"$rec" && run "$s" stop "$event" || hook_ok=0
 	[ -s "$tmp/out" ] && { fail "hook under $s doesn't see a record update made with a shell command"; hook_ok=0; }
-	# A file named after the session that isn't a record doesn't count.
 	run "$s" prompt "$event" && printf '%s\n' 'a note' >>"${rec%.md}.notes.md" && run "$s" stop "$event" || hook_ok=0
 	grep -q "record wasn't updated" "$tmp/out" || { fail "hook under $s counts a change to $sid.notes.md as a record update"; hook_ok=0; }
 	rm -f "${rec%.md}.notes.md"
@@ -1642,69 +1426,43 @@ for s in $shells; do
 		run "$s" prompt "$event" && run "$s" stop "$(said "$claim")" || hook_ok=0
 		grep -q "record wasn't updated" "$tmp/out" || { fail "hook under $s misses a claimed record update in plain words: $claim"; hook_ok=0; }
 	done
-	# Records of other kinds aren't the intent record, and only Claude's final
-	# message counts, not another field such as a background task's.
 	for claim in 'The provider added it to the record set.' "I recorded it as an open question in the report's section D." 'I added that to the records table.'; do
 		run "$s" prompt "$event" && run "$s" stop "$(said "$claim")" || hook_ok=0
 		[ -s "$tmp/out" ] && { fail "hook under $s reads \"$claim\" as a claimed update of the intent record"; hook_ok=0; }
 	done
 	run "$s" prompt "$event" && run "$s" stop "{\"session_id\":\"$sid\",\"last_assistant_message\":\"Done.\",\"background_tasks\":[{\"description\":\"Noted: x\"}]}" || hook_ok=0
 	[ -s "$tmp/out" ] && { fail "hook under $s reads a claimed update outside Claude's final message"; hook_ok=0; }
-	# A subagent's edit, which carries the session's ID too, isn't this
-	# conversation's.
 	run "$s" prompt "$event" && run "$s" tool "{\"session_id\":\"$sid\",\"agent_id\":\"a1\",\"agent_type\":\"Explore\",\"tool_input\":{\"file_path\":\"$long/project/a.md\"}}" &&
 		run "$s" stop "$done_event" && run "$s" prompt "$event" || hook_ok=0
 	grep -q 'edited files but not the record' "$tmp/out" && { fail "hook under $s counts a subagent's edit as this conversation's"; hook_ok=0; }
-	# A message queued while Claude works runs the prompt hook mid-turn. The
-	# turn's record update still counts at Stop, and its edits aren't flagged
-	# until the turn ends.
 	run "$s" prompt "$event" && run "$s" tool "{\"session_id\":\"$sid\",\"tool_input\":{\"file_path\":\"$rec\"}}" &&
 		run "$s" prompt "$event" && run "$s" stop "$event" || hook_ok=0
 	[ -s "$tmp/out" ] && { fail "hook under $s forgets a record update made before a message queued mid-turn"; hook_ok=0; }
 	run "$s" prompt "$event" && run "$s" tool "{\"session_id\":\"$sid\",\"tool_input\":{\"file_path\":\"$long/project/a.md\"}}" && run "$s" prompt "$event" || hook_ok=0
 	grep -q 'edited files but not the record' "$tmp/out" && { fail "hook under $s flags a turn's edits while the turn is still running"; hook_ok=0; }
-	# The hook ran when that message was sent, so it says the record may be newer.
 	grep -q 'may have been sent while you were working' "$tmp/out" || { fail "hook under $s doesn't say a reminder within a turn can predate the latest record edits"; hook_ok=0; }
 	run "$s" stop "$done_event" && run "$s" prompt "$event" || hook_ok=0
 	grep -q 'edited files but not the record' "$tmp/out" || { fail "hook under $s misses a finished turn that edited files but not the record"; hook_ok=0; }
-	# A message sent while the last turn was ending runs the prompt hook before
-	# that turn's Stop, and Claude Code then runs it as a turn of its own with
-	# no prompt event. That turn's checks read only its own notes: the last
-	# turn's record update doesn't let its claimed update pass, and its own
-	# record update does.
 	run "$s" prompt "$event" && run "$s" tool "{\"session_id\":\"$sid\",\"tool_input\":{\"file_path\":\"$rec\"}}" && run "$s" prompt "$event" &&
 		run "$s" stop "$done_event" && run "$s" tool "{\"session_id\":\"$sid\",\"tool_input\":{\"file_path\":\"$long/project/a.md\"}}" && run "$s" stop "$event" || hook_ok=0
 	grep -q "the record wasn't updated" "$tmp/out" || { fail "hook under $s lets a turn started by a queued message pass on the last turn's record update"; hook_ok=0; }
 	run "$s" prompt "$event" && run "$s" prompt "$event" && run "$s" stop "$done_event" && run "$s" tool "{\"session_id\":\"$sid\",\"tool_input\":{\"file_path\":\"$rec\"}}" && run "$s" stop "$event" || hook_ok=0
 	[ -s "$tmp/out" ] && { fail "hook under $s forgets the record update of a turn started by a queued message"; hook_ok=0; }
-	# Another Stop hook, or this hook's own feedback on an update claimed but
-	# not made, can send Claude back to work. The next Stop then has
-	# "stop_hook_active":true, and what Claude does in between belongs to the
-	# same turn, so the turn's record update still counts for it.
 	cont_event="{\"session_id\":\"$sid\",\"stop_hook_active\":true,\"last_assistant_message\":\"Done.\"}"
 	run "$s" stop "$done_event" && run "$s" prompt "$event" && run "$s" tool "{\"session_id\":\"$sid\",\"tool_input\":{\"file_path\":\"$rec\"}}" &&
 		run "$s" stop "$done_event" && run "$s" tool "{\"session_id\":\"$sid\",\"tool_input\":{\"file_path\":\"$long/project/a.md\"}}" &&
 		run "$s" stop "$cont_event" && run "$s" prompt "$event" || hook_ok=0
 	grep -q 'edited files but not the record' "$tmp/out" && { fail "hook under $s flags a turn whose Stop-hook continuation edited files after the turn updated the record"; hook_ok=0; }
-	# The same holds when that continuation is interrupted, which runs no Stop:
-	# the next prompt starts a new turn.
 	run "$s" stop "$done_event" && run "$s" prompt "$event" && run "$s" tool "{\"session_id\":\"$sid\",\"tool_input\":{\"file_path\":\"$rec\"}}" &&
 		run "$s" stop "$done_event" && run "$s" tool "{\"session_id\":\"$sid\",\"tool_input\":{\"file_path\":\"$long/project/a.md\"}}" &&
 		run "$s" prompt "$event" && run "$s" stop "$done_event" && run "$s" prompt "$event" || hook_ok=0
 	grep -q 'edited files but not the record' "$tmp/out" && { fail "hook under $s flags a turn after an interrupted Stop-hook continuation of a turn that updated the record"; hook_ok=0; }
-	# A queued message's turn starts from what the last turn left unsettled:
-	# its edits without a record update are still flagged when that turn edits
-	# nothing, and a change it makes with a shell command still counts.
 	run "$s" stop "$done_event" && run "$s" prompt "$event" && run "$s" tool "{\"session_id\":\"$sid\",\"tool_input\":{\"file_path\":\"$long/project/a.md\"}}" &&
 		run "$s" prompt "$event" && run "$s" stop "$done_event" && run "$s" stop "$done_event" && run "$s" prompt "$event" || hook_ok=0
 	grep -q 'edited files but not the record' "$tmp/out" || { fail "hook under $s drops a turn's unrecorded edits when a queued message's turn follows it"; hook_ok=0; }
 	run "$s" stop "$done_event" && run "$s" prompt "$event" && run "$s" prompt "$event" && run "$s" stop "$done_event" &&
 		printf '%s\n' d >>"$long/project/tracked.txt" && run "$s" stop "$done_event" && run "$s" prompt "$event" || hook_ok=0
 	grep -q 'edited files but not the record' "$tmp/out" || { fail "hook under $s misses a project file a queued message's turn changed with a shell command"; hook_ok=0; }
-	# A project file changed with a shell command, which no file-edit event
-	# reports, counts too, and so does a second change to a file already
-	# changed. A turn that changes nothing doesn't, nor does a scratch file in
-	# a temporary folder outside the project.
 	for line in b c; do
 		run "$s" stop "$done_event" && run "$s" prompt "$event" && printf '%s\n' "$line" >>"$long/project/tracked.txt" &&
 			run "$s" stop "$done_event" && run "$s" prompt "$event" || hook_ok=0
@@ -1715,24 +1473,15 @@ for s in $shells; do
 	run "$s" stop "$done_event" && run "$s" prompt "$event" && run "$s" tool "{\"session_id\":\"$sid\",\"tool_input\":{\"file_path\":\"/tmp/knackpack-check-scratch/render.py\"}}" &&
 		run "$s" stop "$done_event" && run "$s" prompt "$event" || hook_ok=0
 	grep -q 'edited files but not the record' "$tmp/out" && { fail "hook under $s counts a scratch file in /tmp, outside the project, as work"; hook_ok=0; }
-	# Staging and unstaging change no file, so a turn that only does that
-	# isn't flagged.
 	run "$s" stop "$done_event" && run "$s" prompt "$event" && git -C "$long/project" add -A &&
 		run "$s" stop "$done_event" && run "$s" prompt "$event" || hook_ok=0
 	grep -q 'edited files but not the record' "$tmp/out" && { fail "hook under $s counts git add, which changes no file, as an edit"; hook_ok=0; }
 	run "$s" stop "$done_event" && run "$s" prompt "$event" && git -C "$long/project" reset -q &&
 		run "$s" stop "$done_event" && run "$s" prompt "$event" || hook_ok=0
 	grep -q 'edited files but not the record' "$tmp/out" && { fail "hook under $s counts git reset, which changes no file, as an edit"; hook_ok=0; }
-	# Reading what changed mustn't write to the repository. git diff refreshes
-	# the index when a file's timestamp changed but its content didn't, which
-	# rewrites .git/index and can make the user's own git command fail on its
-	# lock, unless the refresh is turned off.
 	touch -t 202901010000 "$long/project/same.txt" && cksum <"$long/project/.git/index" >"$tmp/index.before" &&
 		run "$s" stop "$done_event" && run "$s" prompt "$event" && run "$s" stop "$done_event" || hook_ok=0
 	cksum <"$long/project/.git/index" | cmp -s - "$tmp/index.before" || { fail "hook under $s rewrites the project's .git/index"; hook_ok=0; }
-	# On macOS, /tmp and /var are links into /private, and git names the
-	# project by the resolved path. An edit reported by the unresolved path of
-	# a project in a temporary folder is still work on the project.
 	case $long in
 	/private/tmp/* | /private/var/*)
 		run "$s" stop "$done_event" && run "$s" prompt "$event" && run "$s" tool "{\"session_id\":\"$sid\",\"tool_input\":{\"file_path\":\"${long#/private}/project/a.md\"}}" &&
@@ -1740,27 +1489,20 @@ for s in $shells; do
 		grep -q 'edited files but not the record' "$tmp/out" || { fail "hook under $s misses an edit to a project in a temporary folder, reported by its unresolved path"; hook_ok=0; }
 		;;
 	esac
-	# A background-task notification gets a short note, not the full reminder.
 	run "$s" prompt "$(printf '%s' "$event" | sed 's/"prompt":"hi"/"prompt":"<task-notification>\\n<status>completed<\/status>"/')" || hook_ok=0
 	{ grep -q 'background-task notification' "$tmp/out" && ! grep -q 'before acting' "$tmp/out"; } ||
 		{ fail "hook under $s gives a background-task notification the full reminder"; hook_ok=0; }
-	# So does a subagent's hand-back, which the hook gets as a prompt that
-	# starts with <agent-message, and the transcript shows after a line
-	# saying another Claude session sent it.
 	for hb in '' 'Another Claude session sent a message:\\n'; do
 		run "$s" prompt "$(printf '%s' "$event" | sed "s/\"prompt\":\"hi\"/\"prompt\":\"$hb<agent-message from=\\\\\"a1\\\\\">\\\\n[Subagent hand-back] done\"/")" || hook_ok=0
 		{ grep -q "a subagent's hand-back" "$tmp/out" && ! grep -q 'before acting' "$tmp/out"; } ||
 			{ fail "hook under $s gives a subagent's hand-back the full reminder (prompt starting ${hb:-<agent-message})"; hook_ok=0; }
 	done
-	# A "Noted:" after a hand-back counts an update made since the developer's
-	# message, in the turn before it, and is still caught when there was none.
 	hbe=$(printf '%s' "$event" | sed "s/\"prompt\":\"hi\"/\"prompt\":\"<agent-message from=\\\\\"a1\\\\\">\\\\n[Subagent hand-back] done\"/")
 	run "$s" prompt "$event" && printf '%s\n' '- 2026-11-14: changed before the hand-back' >>"$rec" && run "$s" stop "$done_event" &&
 		run "$s" prompt "$hbe" && run "$s" stop "$(said 'Noted: x')" || hook_ok=0
 	[ -s "$tmp/out" ] && { fail "hook under $s says a record updated before a hand-back wasn't updated: $(head -c 200 "$tmp/out")"; hook_ok=0; }
 	run "$s" prompt "$event" && run "$s" stop "$done_event" && run "$s" prompt "$hbe" && run "$s" stop "$(said 'Noted: x')" || hook_ok=0
 	grep -q "record wasn't updated" "$tmp/out" || { fail "hook under $s misses a claimed update after a hand-back when the record never changed"; hook_ok=0; }
-	# The current record is the one edited last, not the highest-numbered.
 	two=${rec%.md}.2.md
 	printf '%s\n' '# Intent record: side task' >"$two" && touch -t 202601010000 "$two" && printf '%s\n' '- edited' >>"$rec"
 	run "$s" prompt "$event" || hook_ok=0
@@ -1769,19 +1511,13 @@ for s in $shells; do
 	run "$s" prompt "$event" || hook_ok=0
 	grep -qF "Record: $two (exists)" "$tmp/out" || { fail "hook under $s doesn't switch to the record edited last"; hook_ok=0; }
 	grep -qF "Other records of this session that aren't done: $rec (" "$tmp/out" || { fail "hook under $s doesn't name the session's other record that isn't done"; hook_ok=0; }
-	# A background task can belong to another record, so its note names them.
 	run "$s" prompt "$(printf '%s' "$event" | sed 's/"prompt":"hi"/"prompt":"<task-notification>\\n<status>completed<\/status>"/')" || hook_ok=0
 	grep -qF "Other records of this session that aren't done: $rec (" "$tmp/out" || { fail "hook under $s doesn't name the other records with a background-task notification"; hook_ok=0; }
-	# A side task's record that's done gives way to one that isn't, even when
-	# it was edited last.
 	printf '%s\n' '- Status: done · Updated: 2026-10-30' >>"$two"
 	run "$s" prompt "$event" || hook_ok=0
 	grep -qF "Record: $rec (exists)" "$tmp/out" || { fail "hook under $s keeps a finished side task's record current"; hook_ok=0; }
 	grep -q '^Other records' "$tmp/out" && { fail "hook under $s names a finished side task's record among those not done"; hook_ok=0; }
 	rm -f "$two"
-	# Run from another folder than the session's repository, as a manual run
-	# can be, the hook finds the session's record by its ID, says so, and
-	# counts an update of it. With two folders holding one, it doesn't guess.
 	printf '%s\n' '# Intent record: test' '' '## Open questions' '- Q-14: still open' >"$rec"
 	away=$real/away
 	mkdir -p "$away"
@@ -1799,9 +1535,6 @@ for s in $shells; do
 	grep -q "^Record: .*/away-[0-9]*/$sid\\.md (not created yet)\\.\$" "$tmp/out" ||
 		{ fail "hook prompt under $s picks one of two folders holding the session's record: $(grep '^Record:' "$tmp/out")"; hook_ok=0; }
 	rm -rf "$away" "$long/state/knackpack/intent/other-1" "$long/state/knackpack/intent"/away-*
-	# With `..` after a symbolic link, the folder the hook checks and the folder
-	# its normalized path names differ; it must check the second one too and
-	# never write through a link.
 	rm -rf "$tmp/sym"
 	mkdir -p "$tmp/sym/real/x" "$tmp/sym/elsewhere" "$tmp/sym/st/knackpack" && ln -s "$tmp/sym/real/x" "$tmp/sym/link" && ln -s "$tmp/sym/elsewhere" "$tmp/sym/st/knackpack/intent" || fail "couldn't set up the symbolic links to test the hook with"
 	run "$s" prompt "$event" "$tmp/sym/link/../st" || hook_ok=0
@@ -1809,7 +1542,6 @@ for s in $shells; do
 		fail "hook under $s wrote through a symbolic link when the state path has .. after a link"
 		hook_ok=0
 	fi
-	# A worktree shares its repository's records.
 	for d in project worktree; do
 		env XDG_STATE_HOME="$long/state" "$s" "$hook" manual "$sid" "$long/$d" 2>/dev/null | grep "records:" >"$tmp/$d.records"
 	done
@@ -1817,8 +1549,6 @@ for s in $shells; do
 		fail "hook under $s gives a worktree other records than its repository: $(cat "$tmp/project.records" "$tmp/worktree.records")"
 		hook_ok=0
 	fi
-	# Off, or in a session nobody attends, it prints nothing and writes nothing.
-	# KNACKPACK_INTENT=off wins over the EVAL_KNACKPACK_INTENT=on that evals set.
 	for v in CLAUDE_CODE_SESSION_ATTENDED=0 'CLAUDE_CODE_SESSION_ATTENDED=1 KNACKPACK_INTENT=off' CLAUDE_CODE_ENTRYPOINT=sdk-cli \
 		'CLAUDE_CODE_ENTRYPOINT=sdk-cli CLAUDE_CODE_SESSION_ATTENDED=0' \
 		'CLAUDE_CODE_ENTRYPOINT=sdk-cli CLAUDE_CODE_SESSION_ATTENDED=0 EVAL_KNACKPACK_INTENT=on KNACKPACK_INTENT=off'; do
@@ -1833,10 +1563,6 @@ for s in $shells; do
 		fi
 		rm -f "$tmp/quiet.out"
 	done
-	# A background session started with `claude --bg` (cli and 0) is marked
-	# unattended but may have a person in it, and an Agent SDK session marked
-	# attended (sdk-cli and 1) has one: both get the rules, and so does an
-	# eval's headless run with EVAL_KNACKPACK_INTENT=on.
 	for v in 'CLAUDE_CODE_ENTRYPOINT=cli CLAUDE_CODE_SESSION_ATTENDED=0' 'CLAUDE_CODE_ENTRYPOINT=sdk-cli CLAUDE_CODE_SESSION_ATTENDED=1' \
 		'CLAUDE_CODE_ENTRYPOINT=sdk-cli CLAUDE_CODE_SESSION_ATTENDED=0 EVAL_KNACKPACK_INTENT=on'; do
 		rm -rf "$tmp/awake"
@@ -1845,10 +1571,6 @@ for s in $shells; do
 		grep -q '^# Track intent' "$tmp/awake.out" || { fail "hook under $s with $v printed no rules"; hook_ok=0; }
 		rm -rf "$tmp/awake" "$tmp/awake.out"
 	done
-	# Open proposals: a status follows "by <who>. ", or a full stop, "?" or "!"
-	# with or without a closing quote, and a reason may follow it. Accepted and
-	# replaced ones are settled. A proposal without a status is named, not
-	# dropped.
 	for d in "$long/state/knackpack/intent"/*/; do
 		printf '%s\n' '# Intent record: test' '' '## Not agreed' \
 			'- PROP-01: Reopen the rejected ticket, by Claude. open' \
@@ -1869,8 +1591,6 @@ for s in $shells; do
 	run "$s" prompt "$event" || hook_ok=0
 	grep -q 'Open proposals: PROP-01, PROP-02, PROP-05, PROP-07, PROP-08, PROP-13\. Proposals with no status the hook can read: PROP-10\. Fix each in this turn, keeping its meaning: end it with ", by <who>\. <status>", the status first and any note after it, where the status is open, rejected, accepted as REQ-<n> or replaced by PROP-<n> or REQ-<n>; a part still undecided becomes a new PROP entry, open\.$' "$tmp/out" ||
 		{ fail "hook prompt under $s lists the wrong open proposals: $(grep -o 'Open proposals:.*' "$tmp/out")"; hook_ok=0; }
-	# Assumptions, each up to its "Why:": the newest by number in full, within
-	# about 1,000 characters, in order of number, and the oldest by ID.
 	for d in "$long/state/knackpack/intent"/*/; do
 		{
 			printf '%s\n' '# Intent record: test' '' '## Assumed (not confirmed)'
@@ -1884,9 +1604,6 @@ for s in $shells; do
 	{ [ "$got" = 'ASM-05 ASM-06 ASM-07 ASM-08 ASM-09 ASM-11 ASM-13 ASM-14 ASM-19 ASM-20 ASM-21 ' ] &&
 		grep -qx 'More in the record: ASM-02, ASM-03, ASM-04\.' "$tmp/out"; } ||
 		{ fail "hook prompt under $s doesn't give the newest assumptions in full, by number: $got$(grep 'More in the record' "$tmp/out")"; hook_ok=0; }
-	# Later in the same turn, with the records unchanged, the reminder names
-	# them by ID only, after the same instruction. A change, or a new turn,
-	# lists them again.
 	run "$s" prompt "$event" || hook_ok=0
 	{ grep -q '^knackpack intent tracking: before acting on this message' "$tmp/out" && ! grep -q '^- ASM-' "$tmp/out" &&
 		grep -qx 'Assumed, not confirmed, as an earlier reminder listed them: ASM-02, ASM-03, ASM-04, ASM-05, ASM-06, ASM-07, ASM-08, ASM-09, ASM-11, ASM-13, ASM-14, ASM-19, ASM-20, ASM-21; check this message and your next step against them\.' "$tmp/out"; } ||
@@ -1898,8 +1615,6 @@ for s in $shells; do
 	run "$s" stop "$done_event" && run "$s" prompt "$event" || hook_ok=0
 	grep -qx -- '- ASM-22: assumption 22, recorded later in the turn\.' "$tmp/out" ||
 		{ fail "hook prompt under $s doesn't list the assumptions again in a new turn"; hook_ok=0; }
-	# A newer assumption too long for the space left is cut at a space, not
-	# passed over for older, shorter ones, which are named by ID.
 	for d in "$long/state/knackpack/intent"/*/; do
 		{
 			printf '%s\n' '# Intent record: test' '' '## Assumed (not confirmed)'
@@ -1912,7 +1627,6 @@ for s in $shells; do
 	{ grep -q '^- ASM-06: a long assumption with more words.* \[\.\.\.\]$' "$tmp/out" && grep -q '^- ASM-07: the newest assumption' "$tmp/out" &&
 		! grep -q 'and its end' "$tmp/out" && grep -qx 'More in the record: ASM-01, ASM-02, ASM-03, ASM-04, ASM-05\.' "$tmp/out"; } ||
 		{ fail "hook prompt under $s doesn't cut a long newer assumption to keep it ahead of older ones: $(grep -o '^- ASM-0[0-9]' "$tmp/out" | tr '\n' ' ')"; hook_ok=0; }
-	# Where a sentence ends past its first 100 characters, the cut falls there.
 	for d in "$long/state/knackpack/intent"/*/; do
 		{
 			printf '%s\n' '# Intent record: test' '' '## Assumed (not confirmed)'
@@ -1924,9 +1638,6 @@ for s in $shells; do
 	run "$s" stop "$done_event" && run "$s" prompt "$event" || hook_ok=0
 	grep -qx -- '- ASM-04: the first sentence says what matters most and runs on long enough to pass one hundred characters\. \[\.\.\.\]' "$tmp/out" ||
 		{ fail "hook prompt under $s doesn't cut a long assumption at the end of a sentence: $(grep '^- ASM-04' "$tmp/out" | head -c 160)"; hook_ok=0; }
-	# An entry outside its section is still listed and named; a long Status
-	# line and what looks like a credential are flagged; and the credential is
-	# hidden wherever the hook prints the record.
 	key=sk-ant-oat01-$(pad 60 60)
 	for d in "$long/state/knackpack/intent"/*/; do
 		{
@@ -1945,12 +1656,8 @@ for s in $shells; do
 	{ grep -qF 'call the API with [credential hidden].' "$tmp/out" && ! grep -qF "$key" "$tmp/out"; } ||
 		{ fail "hook state under $s prints what looks like a credential from the record"; hook_ok=0; }
 	rm -f "$long/state/knackpack/intent"/*/"$sid.md"
-	# A full glossary and record, and the other records that aren't done, still
-	# fit under the cap with long paths.
 	for d in "$long/state/knackpack/intent"/*/; do
 		awk 'BEGIN { for (i = 0; i < 200; i++) print "- term" i ": a meaning long enough to fill the glossary" }' >"${d}glossary.md"
-		# Older than the record below, which stays current, but not old enough
-		# for the session-start cleanup.
 		for i in 2 3 4 5; do
 			printf '%s\n' "# Intent record: a side task whose title is long enough to come close to the limit on titles $i" '- Status: active' >"$d$sid.$i.md"
 			touch -r "$long/project" "$d$sid.$i.md"
@@ -1962,8 +1669,6 @@ for s in $shells; do
 	[ "$state_size" -le 9900 ] || { fail "hook state output is $state_size bytes with ${#long}-character paths; keep it under 9,900"; hook_ok=0; }
 	grep -q '^- and 1 more$' "$tmp/out" || { fail "hook state under $s doesn't list the session's other records that aren't done"; hook_ok=0; }
 	rm -f "$long/state/knackpack/intent"/*/glossary.md "$long/state/knackpack/intent"/*/"$sid".*md
-	# A glossary too long to print loses whole lines, never part of one, so a
-	# character outside ASCII is never split.
 	for d in "$long/state/knackpack/intent"/*/; do
 		awk 'BEGIN { for (i = 0; i < 60; i++) printf "- Ausgabepr\303\274fung %d: die Pr\303\274fung der Ausgabe f\303\274r gro\303\237e \303\204nderungen\n", i }' >"${d}glossary.md"
 		run "$s" state "$event" || hook_ok=0
@@ -1973,8 +1678,6 @@ for s in $shells; do
 			{ fail "hook state under $s cuts a long glossary inside a line: $(printf '%s' "$bad" | head -c 100)"; hook_ok=0; }
 		rm -f "${d}glossary.md"
 	done
-	# A record too long to print keeps its open questions and Built, and drops
-	# rejected proposals and the oldest History first, saying so.
 	for d in "$long/state/knackpack/intent"/*/; do
 		awk 'BEGIN {
 			print "# Intent record: test"; print "## Agreed"
@@ -1988,8 +1691,6 @@ for s in $shells; do
 	{ grep -q '^- Q-01: still open$' "$tmp/out" && grep -q '^- 2026-10-30: history entry 149$' "$tmp/out" &&
 		! grep -q 'PROP-01' "$tmp/out" && grep -q '^\[Shortened from .*left out: rejected proposals, older History entries' "$tmp/out"; } ||
 		{ fail "hook state under $s didn't shorten a long record by dropping rejected proposals and old History first"; hook_ok=0; }
-	# A record with more Agreed entries than fit keeps its newest ones, and
-	# its assumptions, open questions and unfinished Built entries, after them.
 	for d in "$long/state/knackpack/intent"/*/; do
 		awk 'BEGIN {
 			print "# Intent record: test"; print "- Status: active"; print "## Agreed"
@@ -2003,8 +1704,6 @@ for s in $shells; do
 		grep -q '^- ASM-01: ' "$tmp/out" && grep -q '^- Q-01: still open$' "$tmp/out" && grep -q '^- REQ-300: in progress$' "$tmp/out" &&
 		grep -q '^\[Shortened from .*left out: [0-9]* of 300 Agreed entries, [0-9]* of 101 Built entries\. ' "$tmp/out"; } ||
 		{ fail "hook state under $s didn't keep a long record's newest Agreed entries and its open items: $(grep '^\[Shortened' "$tmp/out")"; hook_ok=0; }
-	# Its Goal survives assumptions that alone fill the room, even one longer
-	# than any assumption, which the room they leave can't hold.
 	for d in "$long/state/knackpack/intent"/*/; do
 		awk 'BEGIN {
 			print "# Intent record: test"; print "## Goal"
@@ -2015,8 +1714,6 @@ for s in $shells; do
 	done
 	run "$s" state "$event" || hook_ok=0
 	grep -q '^Ship the export to every region\. Keep it small' "$tmp/out" || { fail "hook state under $s drops a long record's Goal when its assumptions fill the room"; hook_ok=0; }
-	# The closing note stays within the room kept for it, however many
-	# sections it names, so the record stays within its share of the output.
 	for d in "$long/state/knackpack/intent"/*/; do
 		awk 'BEGIN {
 			print "# Intent record: test"
@@ -2027,8 +1724,6 @@ for s in $shells; do
 	n=$(sed -n '/^## Current record/,/^----- end -----$/p' "$tmp/out" | sed '1,/^----- begin -----$/d; /^----- end -----$/d' | wc -c | tr -d ' ')
 	{ [ "$n" -le 6001 ] && grep -q '^\[Shortened from [0-9]* bytes; left out: ' "$tmp/out"; } ||
 		{ fail "hook state under $s prints a shortened record of $n bytes, past its 6,000"; hook_ok=0; }
-	# It keeps or drops a History entry whole, with the line under it. Two
-	# record sizes, since the room left decides where a cut would fall.
 	for n in 40 41; do
 		for d in "$long/state/knackpack/intent"/*/; do
 			awk -v n="$n" 'BEGIN {
@@ -2042,8 +1737,6 @@ for s in $shells; do
 		sed -n '/^## History/{n;p;}' "$tmp/out" | grep -q '^- 2026' ||
 			{ fail "hook state under $s starts a shortened History inside an entry: $(sed -n '/^## History/{n;p;}' "$tmp/out")"; hook_ok=0; }
 	done
-	# A Status line of 6,000 bytes is cut at a space before byte 400, saying
-	# so, and leaves room for every Agreed entry.
 	for d in "$long/state/knackpack/intent"/*/; do
 		awk 'BEGIN {
 			print "# Intent record: test"; print ""
@@ -2057,8 +1750,6 @@ for s in $shells; do
 	{ [ "$cut" != "$st" ] && [ "${#cut}" -le 400 ] && case $(grep '^- Status:' "$d$sid.md") in "$cut "*) ;; *) false ;; esac &&
 		grep -q '^- REQ-40: ' "$tmp/out" && grep -q '^\[Shortened from [0-9]* bytes; left out: the end of the Status line\. ' "$tmp/out"; } ||
 		{ fail "hook state under $s doesn't cut a long Status line at a space to keep the Agreed entries: $(printf '%s' "$st" | tail -c 60)"; hook_ok=0; }
-	# So is any other line past 1,000 bytes, such as a Goal written as one
-	# paragraph, which would otherwise hide every section after it.
 	for d in "$long/state/knackpack/intent"/*/; do
 		awk 'BEGIN {
 			print "# Intent record: test"; print ""; print "## Goal"
@@ -2071,9 +1762,6 @@ for s in $shells; do
 	{ [ "${#g}" -le 1006 ] && case $g in *' [...]') ;; *) false ;; esac && grep -q '^- Q-01: still open$' "$tmp/out" &&
 		grep -q '^\[Shortened from [0-9]* bytes; left out: the ends of long lines\. ' "$tmp/out"; } ||
 		{ fail "hook state under $s doesn't cut a long line at a space to keep the sections after it: $(printf '%s' "$g" | tail -c 60)"; hook_ok=0; }
-	# It names the files on the record's Files line that are gone, at most
-	# three, whether or not a path is in backticks or holds a space, and not a
-	# path that exists with a note after it.
 	for d in "$long/state/knackpack/intent"/*/; do
 		printf '%s\n' '# Intent record: test' "- Files: $long/project (the project folder), \`$real/gone 1.md\`, $real/gone2.md, $real/gone3.md, $real/gone4.md" >"$d$sid.md"
 	done
@@ -2081,8 +1769,6 @@ for s in $shells; do
 	grep -qxF "The record's Files line names files that no longer exist: \`$real/gone 1.md\`, \`$real/gone2.md\`, \`$real/gone3.md\` and 1 more." "$tmp/out" ||
 		{ fail "hook state under $s doesn't name the record's missing files: $(grep 'no longer exist' "$tmp/out")"; hook_ok=0; }
 	rm -f "$long/state/knackpack/intent"/*/"$sid.md"
-	# After a compaction, and only then, it points to the session's checkpoint,
-	# by the same path whether TMPDIR ends in a slash, as macOS's does, or not.
 	ckpt=$real/tmpdir/$fallback$sid/CHECKPOINT.md
 	mkdir -p "${ckpt%/*}" && : >"$ckpt"
 	for src in compact startup; do
@@ -2098,10 +1784,6 @@ for s in $shells; do
 			fi
 		done
 	done
-	# Claude Code 2.1.257 and later name the session's scratchpad, where the
-	# checkpoint skill saves when the system prompt names one: a checkpoint
-	# there comes first, even with a space in its path; one that is a symbolic
-	# link, or a scratchpad_dir that isn't absolute, gives no pointer to it.
 	pad="$real/pad dir"
 	mkdir -p "$pad" && : >"$pad/CHECKPOINT.md"
 	ln -s "$ckpt" "$real/linked-CHECKPOINT.md" 2>/dev/null
@@ -2114,12 +1796,6 @@ for s in $shells; do
 			{ fail "hook state under $s on compact with scratchpad_dir=$dir doesn't point to $want: $(grep -o 'checkpoint: `[^`]*`' "$tmp/out")"; hook_ok=0; }
 	done
 	rm -rf "$real/tmpdir" "$pad" "$real/linkpad" "$real/linked-CHECKPOINT.md"
-	# After a compaction that found the checkpoint, the next prompt says to
-	# read it, by its path, and the one after doesn't; a hand-back takes the
-	# note too. A compaction with no checkpoint leaves a note only when the
-	# record says how to work. That way of working, without the Status line's
-	# state word and date, goes beside every message, and nothing does for a
-	# Status line that holds only the state.
 	mkdir -p "${ckpt%/*}" && : >"$ckpt"
 	cev=$(printf '%s' "$event" | sed 's/"startup"/"compact"/')
 	hev=$(printf '%s' "$event" | sed 's/"prompt":"hi"/"prompt":"<task-notification>done"/')
@@ -2156,10 +1832,6 @@ for s in $shells; do
 	done
 	run "$s" prompt "$event" || hook_ok=0
 	! grep -q 'asked you to work' "$tmp/out" || { fail "hook prompt under $s gives a way of working for a Status line with only its state"; hook_ok=0; }
-	# A done record's way of working belongs to a finished task, so it isn't
-	# repeated, and a compaction with no checkpoint leaves no note for it. A
-	# first word that isn't a state stays. A long line with no space is cut
-	# before its last character, never inside one.
 	for d in "$long/state/knackpack/intent"/*/; do
 		printf '# Intent record: test\n\n- Status: done; subagents implement \302\267 Updated: 2026-11-16\n' >"$d$sid.md"
 	done
@@ -2183,12 +1855,10 @@ for s in $shells; do
 		{ fail "hook prompt under $s cuts a long way of working with no space inside a character"; hook_ok=0; }
 	rm -rf "$real/tmpdir" "$long/state/knackpack/intent/.turns"
 	rm -f "$long/state/knackpack/intent"/*/"$sid.md"
-	# A turn file that can't be written must not stop the hook.
 	rm -rf "$long/state/knackpack/intent/.turns"
 	: >"$long/state/knackpack/intent/.turns"
 	for m in prompt tool stop; do run "$s" "$m" "$event" || hook_ok=0; done
 	rm -f "$long/state/knackpack/intent/.turns"
-	# The turn file is never written through a link, at the file or its folder.
 	turns=$long/state/knackpack/intent/.turns
 	printf 'KEEP\n' >"$tmp/sentinel"
 	mkdir -p "$turns" "$tmp/elsewhere"
@@ -2208,9 +1878,6 @@ for s in $shells; do
 		hook_ok=0
 	fi
 	rm -rf "$tmp/elsewhere"
-	# A stopped session gets the short note instead of the rules, however the
-	# Status word is capitalized, and after a compaction or on resuming it
-	# loads neither its record nor the glossary.
 	for st in stopped Stopped; do
 		for d in "$long/state/knackpack/intent"/*/; do
 			printf '# Intent record: test\n\n- Status: %s · Updated: 2026-01-01\n' "$st" >"$d$sid.md"
@@ -2224,10 +1891,6 @@ for s in $shells; do
 		done
 	done
 	rm -f "$long/state/knackpack/intent"/*/glossary.md
-	# A project folder whose name holds shell syntax never gets into a command
-	# the hook tells Claude to run, tracked or stopped, and the rules fill in
-	# every placeholder. Its own state folder holds no other record of the
-	# session, which the hook would otherwise find.
 	evil=$real/'evil"$(touch PWNED)"`touch PWNED`'
 	mkdir -p "$evil"
 	erec=$(env XDG_STATE_HOME="$tmp/evil-state" "$s" "$hook" manual "$sid" "$evil" 2>/dev/null | sed -n 's/^- Current record: `\(.*\)` .*/\1/p')
@@ -2244,19 +1907,12 @@ for s in $shells; do
 done
 [ "$hook_ok" = 1 ] && pass "hook under$shells (with a ${#plug}-character plugin root and ${#long}-character paths: rules $size bytes, state $state_size)"
 
-# Stop's turn check, under the same shells, on transcripts written as Claude
-# Code 2.1.329 writes them: one send-back naming the files a turn edited after
-# its last command, or with none, in a headless session and with
-# KNACKPACK_INTENT=off too, writing nothing, and requirements.txt counting as
-# no document; nothing after a command, for documents only, for a failed edit or an earlier turn's edit, on a
-# continuation, when turned off, or for a transcript it can't read; and one
-# JSON object when the record check sends Claude back in the same stop.
 tc_ok=1
 tc_prompt() { printf '{"parentUuid":null,"isSidechain":false,"promptId":"p1","type":"user","message":{"role":"user","content":"%s"},"uuid":"u-%s"}\n' "$1" "$1"; }
-tc_call() { # <n> <tool> <input>
+tc_call() {
 	printf '{"parentUuid":"u1","isSidechain":false,"message":{"model":"m","id":"msg_%s","type":"message","role":"assistant","content":[{"type":"tool_use","id":"toolu_%s","name":"%s","input":{%s},"caller":{"type":"direct"}}]},"type":"assistant","uuid":"a-%s"}\n' "$1" "$1" "$2" "$3" "$1"
 }
-tc_result() { # <n> [error]
+tc_result() {
 	if [ -n "${2:-}" ]; then e='"<tool_use_error>String to replace not found</tool_use_error>","is_error":true'; else e='"ok"'; fi
 	printf '{"parentUuid":"a1","isSidechain":false,"promptId":"p1","type":"user","message":{"role":"user","content":[{"type":"tool_result","content":%s,"tool_use_id":"toolu_%s"}]},"uuid":"r-%s","toolUseResult":{}}\n' "$e" "$1" "$1"
 }
@@ -2272,7 +1928,7 @@ tc_text() { printf '{"parentUuid":"a1","isSidechain":false,"message":{"model":"m
 { tc_prompt first; for n in 1 2 3 4 5; do tc_edit "$n" "f$n.go"; done; tc_edit 6 f1.go; } >"$tmp/tc-many.jsonl"
 printf 'not json\n\000\001{"type":"assistant"\n' >"$tmp/tc-garbage.jsonl"
 tc_event() { printf '{"session_id":"%s","transcript_path":"%s","stop_hook_active":%s,"last_assistant_message":"%s"}' "${4:-$sid}" "$1" "${2:-false}" "${3:-Done.}"; }
-tc_run() { # <shell> <event> [assignment]...
+tc_run() {
 	s=$1
 	e=$2
 	shift 2
@@ -2285,9 +1941,7 @@ tc_run() { # <shell> <event> [assignment]...
 		tc_ok=0
 	fi
 }
-# Sets said to the one send-back's text, or fails when the output isn't one
-# JSON object holding it.
-tc_said() { # <what the case is>
+tc_said() {
 	said=
 	if [ "$(jq -s 'length' "$tmp/out" 2>/dev/null)" != 1 ] ||
 		! said=$(jq -er '.hookSpecificOutput | select(.hookEventName == "Stop") | .additionalContext' "$tmp/out" 2>/dev/null); then
@@ -2315,8 +1969,6 @@ for s in $shells; do
 	tc_said "after a turn that edited five files"
 	case $said in *'this turn edited files and ran no command: f1.go, f2.go, f3.go and 2 more.'*) ;; *) false ;; esac ||
 		{ fail "turn check under $s doesn't name three of five edited files, each once"; tc_ok=0; }
-	# A .txt file such as requirements.txt is an input to the build, not a
-	# document.
 	tc_run "$s" "$(tc_event "$tmp/tc-txt.jsonl")"
 	tc_said "after a turn that edited requirements.txt and ran nothing"
 	case $said in *'this turn edited files and ran no command: requirements.txt.'*) ;; *) false ;; esac ||
@@ -2335,8 +1987,6 @@ for s in $shells; do
 		tc_run "$s" "$(tc_event "$p")"
 		[ -s "$tmp/out" ] && { fail "turn check under $s reads a transcript path it shouldn't: $p"; tc_ok=0; }
 	done
-	# Both checks in one stop: an update claimed but not made, in an attended
-	# session of its own, and an edit no command saw.
 	tc_run "$s" "$(tc_event "$tmp/tc-go.jsonl" false 'Noted: x' 11111111-1111-1111-1111-111111111111)" CLAUDE_CODE_ENTRYPOINT=cli CLAUDE_CODE_SESSION_ATTENDED=1
 	tc_said "when the record check fires too"
 	case $said in
@@ -2348,13 +1998,8 @@ done
 grep -q 'KNACKPACK_TURN_CHECK=off' hooks/hooks.json || { fail "hooks/hooks.json's description doesn't name KNACKPACK_TURN_CHECK=off"; tc_ok=0; }
 [ "$tc_ok" = 1 ] && pass "Stop's turn check under$shells"
 
-# The challenge hook, under the same shells: silent, exit 0, its rules in an
-# attended session and with KNACKPACK_CHALLENGE=on or, for evals,
-# EVAL_KNACKPACK_CHALLENGE=on, nothing under `claude -p`,
-# and only the line that keeps challenge-requirements from starting on its own
-# when turned off.
 challenge_ok=1
-crun() { # <shell> <env assignments...>
+crun() {
 	s=$1
 	shift
 	printf '{}' | env -u KNACKPACK_CHALLENGE -u EVAL_KNACKPACK_CHALLENGE -u KNACKPACK_DOCS -u CLAUDE_PLUGIN_ROOT -u CLAUDE_CODE_ENTRYPOINT -u CLAUDE_CODE_SESSION_ATTENDED "$@" "$s" hooks/challenge.sh >"$tmp/out" 2>"$tmp/err"
@@ -2382,17 +2027,13 @@ crun sh CLAUDE_CODE_SESSION_ATTENDED=1 KNACKPACK_DOCS=repo
 size=$(wc -c <"$tmp/out" | tr -d ' ')
 [ "$size" -le 9900 ] || { fail "challenge hook prints $size bytes; Claude Code cuts hook output past 10,000 characters"; challenge_ok=0; }
 grep -q 'challenge\.sh' hooks/hooks.json || { fail "hooks/hooks.json doesn't run hooks/challenge.sh"; challenge_ok=0; }
-# The challenge skill starts before every change, so it must hand building
-# from a plan to execute-plan rather than edit itself.
 crun sh CLAUDE_CODE_SESSION_ATTENDED=1
 grep -q 'such as a phase or section of one, with or without work packages, starts the execute-plan skill instead, not challenge-requirements' "$tmp/out" ||
 	{ fail "challenge hook's rules don't hand building from a plan to execute-plan"; challenge_ok=0; }
 grep -q 'goes to execute-plan instead, with or without work packages' skills/challenge-requirements/SKILL.md && grep -q '^description:.*building from a plan Execute plan' skills/challenge-requirements/SKILL.md && grep -q '^description: .*Start it, not challenge-requirements, .*section of a plan, PRD or roadmap, with or without packages' skills/execute-plan/SKILL.md && grep -q '^challenge-requirements for this: it would build the work without this' skills/execute-plan/SKILL.md ||
 	{ fail "skills/challenge-requirements/SKILL.md doesn't hand building from a plan to execute-plan"; challenge_ok=0; }
 [ "$challenge_ok" = 1 ] && pass "challenge hook under$shells ($size bytes with the committed-documents rules)"
-fi # end of what --fast skips
-# A message typed during the checkpoint's reply reaches Claude before a
-# queued /compact, so the reply tells the user to wait for the compaction.
+fi
 if grep -q 'then wait for the compaction to finish and just send their next message' skills/checkpoint/SKILL.md &&
 	grep -q 'reaches you in this turn, before `/compact` runs' skills/checkpoint/SKILL.md; then
 	pass "checkpoint reply says to wait for the compaction before the next message"
@@ -2400,24 +2041,7 @@ else
 	fail "skills/checkpoint/SKILL.md doesn't tell the user to wait for the compaction before sending the next message"
 fi
 
-if [ "$fast" = 0 ]; then # the tests --fast skips go on
-# KNACKPACK_DOCS=repo: the challenge hook prints the rules for committing the
-# brief and the plan, headless too and with the challenge rules off, naming
-# the real scripts/commit-docs.sh, and nothing about committing without it.
-# The script, in a throwaway repository with work of its own staged and
-# unstaged, refuses without the variable and refuses a document that names
-# the home folder, given outside the temporary folder so that no other check
-# catches it, then commits exactly the document and .knackpack/feature.json,
-# leaves the other work as it was, and reports an unchanged document as
-# already committed. With a pre-commit hook that fails, and with one that
-# stages the other work, it commits nothing and leaves HEAD, the index, the
-# other work and feature.json as they were. An untracked
-# .claude/settings.local.json naming KNACKPACK_DOCS is the person's own, so it
-# commits; the same file once git tracks it, or a committed
-# .claude/settings.json naming it, is the repository's, so it commits nothing
-# and leaves everything as it was, as does a tracked settings file elsewhere
-# that spells the name with a JSON escape, for which the challenge hook prints
-# a note instead of the rules. --check passes outside a git repository.
+if [ "$fast" = 0 ]; then
 docs_ok=1
 here=$(pwd)
 for s in $shells; do
@@ -2453,10 +2077,6 @@ for s in $shells; do
 		{ fail "commit-docs.sh under $s committed $files or disturbed the other work, or wrote a wrong feature.json"; docs_ok=0; }
 	out=$(cd "$r" && KNACKPACK_DOCS=repo "$s" "$here/scripts/commit-docs.sh" "$doc")
 	case $out in "already committed"*) ;; *) fail "commit-docs.sh under $s didn't report an unchanged document as already committed: $out"; docs_ok=0 ;; esac
-	# A document holding a common secret shape is refused, naming the kind and
-	# line but never the value, and one that only talks about tokens, headers
-	# and keys commits. The fake secrets are put together here, at run time,
-	# so that no file in this repository holds one for gitleaks to find.
 	for k in github aws private-key authorization; do
 		case $k in
 		github) tok=$(printf 'gh%s_%036d' p 7) what='GitHub token' ;;
@@ -2499,9 +2119,6 @@ for s in $shells; do
 		[ "$(git -C "$r" rev-parse HEAD)" = "$head" ] && [ "$(git -C "$r" status --porcelain)" = "$before" ] && cmp -s "$r/.knackpack/feature.json" "$tmp/feature.json" ||
 			{ fail "commit-docs.sh under $s with a pre-commit hook running '$h' left a commit, or changed the index, the other work or feature.json"; docs_ok=0; }
 	done
-	# A commit hook that puts a fake token into the document's staged text, and
-	# not into the file, gets the commit taken back, because the script checks
-	# the text committed.
 	printf '# Plan\n\nPLAN-01: export orders.\nThe export runs as gh%s_%036d.\n' p 7 >"$tmp/plan-secret.md" &&
 		printf '#!/bin/sh\nb=$(git hash-object -w -- "%s") && git update-index --cacheinfo "100644,$b,.knackpack/orders-export/PLAN.md"\n' "$tmp/plan-secret.md" >"$r/.git/hooks/pre-commit" &&
 		chmod +x "$r/.git/hooks/pre-commit" || { fail "couldn't write a pre-commit hook that adds a fake token"; docs_ok=0; continue; }
@@ -2534,9 +2151,6 @@ for s in $shells; do
 			{ fail "commit-docs.sh under $s with .claude/$f in git naming KNACKPACK_DOCS left a commit, or changed the index, the other work or feature.json"; docs_ok=0; }
 		[ "$f" = settings.json ] || git -C "$r" reset -q -- .claude/settings.local.json
 	done
-	# A key spelled with a JSON escape, in a settings file git tracks in a
-	# folder the script doesn't walk through, refuses too, and the challenge
-	# hook then prints a note instead of the rules, so Claude writes no copy.
 	git -C "$r" rm -q -- .claude/settings.json && rm -f "$r/.claude/settings.local.json" && mkdir -p "$r/sub/.claude" &&
 		printf '{"env":{"KNACKPACK_\\u0044OCS":"repo"}}\n' >"$r/sub/.claude/settings.json" &&
 		git -C "$r" add -- sub/.claude/settings.json && git -C "$r" commit -q -m "escaped settings" ||
@@ -2556,14 +2170,6 @@ for s in $shells; do
 done
 [ "$docs_ok" = 1 ] && pass "KNACKPACK_DOCS=repo: the challenge hook's rules and scripts/commit-docs.sh under$shells"
 
-# scripts/incident-check.sh, which fix-incident runs before it changes code,
-# in a throwaway repository: it refuses a diagnosis that isn't CONFIRMED, asks
-# in an attended session and refuses a headless one when no hash is passed,
-# and accepts only the matching hash. With KNACKPACK_DOCS=repo it refuses a
-# diagnosis that isn't committed or differs from its committed text, and
-# hashes the committed text. It refuses a hash when the repository's tracked
-# settings name the variable, plainly or with a JSON escape. It changes
-# nothing in the repository.
 inc_ok=1
 for s in $shells; do
 	"$s" -n scripts/incident-check.sh 2>"$tmp/err" || { fail "scripts/incident-check.sh syntax under $s: $(cat "$tmp/err")"; inc_ok=0; continue; }
@@ -2607,20 +2213,6 @@ for s in $shells; do
 done
 [ "$inc_ok" = 1 ] && pass "scripts/incident-check.sh refuses, asks and approves as fix-incident needs under$shells"
 
-# scripts/requirements-check.sh, the reference reader of the
-# knackpack-requirements/1 brief, on briefs written here: the format's example
-# is blocked on Q-02, and ready once Q-02 isn't blocking, with CRLF line ends
-# or no final newline too, and with a UTF-8 byte-order mark before line 1,
-# which is dropped once, before any rule reads that line, and is ordinary
-# bytes anywhere else. A brief with no marker outside a code fence is none.
-# Each kind of invalid brief is reported at its line with its ID, a problem
-# tied to a line before a missing section, and a missing Requirements section
-# before a missing Questions section before a Requirements section with no
-# requirement. What a fence holds counts for nothing, NUL and other
-# bytes match no character a rule names but count as characters that aren't
-# spaces, and bad usage is an error. Each run prints one line and
-# leaves the briefs' bytes and times as they were. The skills that read a
-# brief must run it by the path the plugin ships it at.
 rq_ok=1
 for f in skills/challenge-requirements/SKILL.md skills/plan-implementation/SKILL.md skills/execute-plan/SKILL.md; do
 	grep -qF 'sh "${CLAUDE_PLUGIN_ROOT}/scripts/requirements-check.sh"' "$f" ||
@@ -2645,7 +2237,7 @@ Acceptance: Exporting 10,001 rows answers "Too many rows; narrow the dates." and
 - Q-01: Should exports include archived orders? Blocking: no
 - Q-02: May support staff export across organizations? Blocking: yes
 EOF
-rqex() { sed "$1" "$rq/example.md" >"$rq/$2.md"; } # <sed script> <brief name>: a variant of the example
+rqex() { sed "$1" "$rq/example.md" >"$rq/$2.md"; }
 rqex 's/Blocking: yes$/Blocking: no/' ready
 rqex '1d' nomarker
 rqex 's/^### Readiness$/knackpack-requirements\/1/' marker2
@@ -2680,7 +2272,7 @@ printf '%s' "$(cat "$rq/ready.md")" >"$rq/nofinalready.md"
 { sed '/^Acceptance: Exporting/,$d' "$rq/ready.md" && printf 'Acceptance: \000\n' && sed '1,/^Acceptance: Exporting/d' "$rq/ready.md"; } >"$rq/accnul.md"
 { cat "$rq/ready.md" && printf -- '- Q-03: Who signs off? Blocking: yes\000\n'; } >"$rq/qnul.md"
 { cat "$rq/ready.md" && awk 'BEGIN { s = "x"; for (i = 0; i < 20; i++) s = s s; print "- Q-03: " s " Blocking: yes" }'; } >"$rq/long.md"
-bom=$(printf '\357\273\277') # a UTF-8 byte-order mark, dropped only from the start of line 1
+bom=$(printf '\357\273\277')
 { printf '%s' "$bom" && cat "$rq/ready.md"; } >"$rq/bomready.md"
 { printf '%s' "$bom" && cat "$rq/example.md"; } >"$rq/bomexample.md"
 { printf '%s' "$bom" && cat "$rq/crlf.md"; } >"$rq/bomcrlf.md"
@@ -2692,11 +2284,11 @@ bom=$(printf '\357\273\277') # a UTF-8 byte-order mark, dropped only from the st
 { printf '%s```\n' "$bom" && cat "$rq/ready.md"; } >"$rq/bomfence.md"
 : >"$tmp/rq-ref" && ln -s ready.md "$rq/link.md" && touch -t 200001010000 "$tmp/rq-ref" "$rq"/*.md && cksum "$rq"/*.md >"$tmp/rq-sums" ||
 	{ fail "couldn't write briefs to try scripts/requirements-check.sh with"; rq_ok=0; }
-rq_expected_line() { # <line> <expected line, or its start and a final *>
+rq_expected_line() {
 	case $2 in *'*') case $1 in "${2%?}"*) return 0 ;; *) return 1 ;; esac ;; esac
 	[ "$1" = "$2" ]
 }
-rqc() { # <shell> <expected exit> <expected line, or its start and a final *> <arguments>...
+rqc() {
 	rs=$1 rx=$2 ro=$3
 	shift 3
 	"$rs" scripts/requirements-check.sh "$@" >"$tmp/rq-out" 2>"$tmp/err"
@@ -2761,13 +2353,6 @@ cksum "$rq"/*.md | cmp -s - "$tmp/rq-sums" && [ -z "$(find "$rq" -type f -newer 
 	{ fail "requirements-check.sh changed, added or touched a brief"; rq_ok=0; }
 [ "$rq_ok" = 1 ] && pass "scripts/requirements-check.sh reads knackpack-requirements/1 briefs as ready, blocked, invalid or none under$shells"
 
-# scripts/review-coverage.sh, which orchestrate-review runs on the replies of
-# the reviewers it started before it writes Coverage and the Decision: complete
-# only when every reply's last line is a verdict line, even indented with CRLF
-# line ends as in Claude Code's copy, and incomplete, naming the reviewer, when
-# a reply has no verdict line, a malformed one, nothing at all or no file. Bad
-# usage exits 2 with a message and no verdicts. The skill must run it by the
-# path the plugin ships it at.
 rcov_ok=1
 grep -qF 'sh "${CLAUDE_PLUGIN_ROOT}/scripts/review-coverage.sh"' skills/orchestrate-review/SKILL.md ||
 	{ fail "skills/orchestrate-review/SKILL.md doesn't run sh \"\${CLAUDE_PLUGIN_ROOT}/scripts/review-coverage.sh\""; rcov_ok=0; }
@@ -2782,7 +2367,7 @@ mkdir -p "$rd" &&
 	{ fail "couldn't write replies to try scripts/review-coverage.sh with"; rcov_ok=0; }
 nl='
 '
-rcov() { # <shell> <expected exit> <expected stdout> <arguments>...
+rcov() {
 	rs=$1 rx=$2 ro=$3
 	shift 3
 	"$rs" scripts/review-coverage.sh "$@" >"$tmp/out" 2>"$tmp/err"
@@ -2811,33 +2396,10 @@ for s in $shells; do
 done
 [ "$rcov_ok" = 1 ] && pass "scripts/review-coverage.sh tells orchestrate-review which reviewers lack a valid verdict under$shells"
 
-# scripts/trigger-gate.sh, under the same shells, in a throwaway repository,
-# with a stand-in for claude that writes a result for the one case asked for,
-# so no model runs. A commit that changes no description is skipped, and so is
-# a skill that disables model invocation. A changed description is measured on
-# the base and on the commit, each time with origin/main's copy of the case
-# even when the commit rewrites it, and passes when nothing drops; a second
-# run reuses the kept results. A drop in starts or a quiet case that fires
-# blocks, until accepted, and keeps the failing run's trace. A component with
-# no case blocks as not measured. A run that fails is an error and isn't kept.
-# --rerun pools N more runs a side with the first runs, keeps the strict
-# comparison and keeps its results under its own key. --install writes a
-# one-line hook that runs origin/main's prompt-audit.sh --hook, which runs
-# origin/main's gate after the audit passes, so a branch that edits or deletes
-# either is still judged by main's; --ensure installs main's hook only where
-# it should. The audit caps each file by its size and stops before anything
-# runs when the caps add up to more than KNACKPACK_AUDIT_MAX_USD.
 tg_ok=1
 tgb=$tmp/tg-bin
 mkdir -p "$tgb" && cat >"$tgb/claude" <<'EOF' && chmod +x "$tgb/claude" || { fail "couldn't write a stand-in for claude to try scripts/trigger-gate.sh with"; tg_ok=0; }
 #!/bin/sh
-# Stands in for claude: --version; plugin eval writing a result whose one
-# grader fails when the target's skills say STUB-NO-START (a starts grader) or
-# STUB-FIRES (a max: 0 one), STUB-FIRST-MISS (a starts grader, without --runs)
-# or STUB-RERUN-MISS (a starts grader, the first of --runs N), with one run
-# per --runs and, given --keep-temp, a trace in a folder of its own in /tmp;
-# and -p, a prompt audit that passes. Each eval run is logged, with the prompt
-# it was given, and each audit with its path and cap.
 [ "${1-}" = --version ] && { echo '2.1.999 (Claude Code)'; exit 0; }
 if [ "${1-}" = -p ]; then
 	f=${2#/doctor prompt-audit } b=
@@ -2880,18 +2442,18 @@ done
 printf '{"schemaVersion":1,"costUsd":0.25,"partial":false,"cases":[{"name":"%s","graders":[{"name":"trig","type":"tool_used","config":{"tool":"%s","input_match":"%s"%s}}],"arms":{"with":[%s]}}]}\n' \
 	"$c" "$tool" "$im" "$mx" "$arms" >"$out"
 EOF
-tgrun() { # <shell> <repository> <argument>...: runs the gate there with the stand-in first on PATH, setting tgx
+tgrun() {
 	tgs=$1 tgr=$2
 	shift 2
 	(cd "$tgr" && PATH="$tgb:$PATH" KP_STUB_LOG="$tgr.log" "$tgs" "$here/scripts/trigger-gate.sh" "$@") >"$tmp/tg-out" 2>&1
 	tgx=$?
 }
-tgcalls() { wc -l <"$1.log" | tr -d ' '; } # <repository>: how many eval runs the stand-in made
-tgskill() { # <repository> <name> <description> [<frontmatter line>]
+tgcalls() { wc -l <"$1.log" | tr -d ' '; }
+tgskill() {
 	{ printf -- '---\nname: %s\ndescription: %s\n' "$2" "$3" && { [ -z "${4-}" ] || printf '%s\n' "$4"; } && printf -- '---\n\nDo %s.\n' "$2"; } >"$1/skills/$2/SKILL.md"
 }
-tgmore() { printf 'More.\n' >>"$1/skills/alpha/SKILL.md"; } # <repository>: a change to a skill's body only
-tgcommit() { # <repository> <from> <command>...: runs the command on a checkout of <from>, commits what it changed and prints the commit
+tgmore() { printf 'More.\n' >>"$1/skills/alpha/SKILL.md"; }
+tgcommit() {
 	tgc=$1
 	git -C "$tgc" checkout -q --detach "$2" && shift 2 && "$@" && git -C "$tgc" add -A && git -C "$tgc" commit -q -m change && git -C "$tgc" rev-parse HEAD
 }
@@ -2907,19 +2469,17 @@ for s in $shells; do
 		printf -- "---\ntype: tool_used\ntool: Skill\ninput_match: 'alpha'\narm: with-only\n---\n" >"$r/evals/trigger-alpha-starts/graders/started.md" &&
 		printf -- '---\ntags: [trigger, "quiet:knackpack:alpha"]\n---\n\nExplain alpha.\n' >"$r/evals/trigger-alpha-quiet/prompt.md" &&
 		printf -- "---\ntype: tool_used\ntool: Skill\ninput_match: 'alpha'\nmin: 0\nmax: 0\narm: both\n---\n" >"$r/evals/trigger-alpha-quiet/graders/quiet.md" &&
-		mkdir -p "$r/scripts" && cp scripts/prompt-audit.sh scripts/trigger-gate.sh "$r/scripts/" &&
+		mkdir -p "$r/scripts" && cp scripts/prompt-audit.sh scripts/trigger-gate.sh scripts/no-comments.sh "$r/scripts/" &&
 		git -C "$r" init -q && git -C "$r" config user.name check && git -C "$r" config user.email check@example.com &&
 		git -C "$r" add -A && git -C "$r" commit -q -m base && git -C "$r" update-ref refs/remotes/origin/main HEAD && : >"$r.log" &&
 		b0=$(git -C "$r" rev-parse HEAD) ||
 		{ fail "couldn't make a repository to try scripts/trigger-gate.sh in under $s"; tg_ok=0; continue; }
-	# No description changed, and one skill's that disables model invocation.
 	c=$(tgcommit "$r" "$b0" tgmore "$r") && tgrun "$s" "$r" "$c"
 	[ "$tgx" = 0 ] && grep -q "^trigger-gate: [0-9a-f]* changes no skill or agent description since origin/main\$" "$tmp/tg-out" && [ "$(tgcalls "$r")" = 0 ] ||
 		tgfail "didn't skip a commit that changes no description, or ran a case for it"
 	c=$(tgcommit "$r" "$b0" tgskill "$r" gamma 'Run gamma now.' 'disable-model-invocation: true') && tgrun "$s" "$r" "$c"
 	[ "$tgx" = 0 ] && grep -q '^  skipped  knackpack:gamma: disable-model-invocation: true' "$tmp/tg-out" && [ "$(tgcalls "$r")" = 0 ] ||
 		tgfail "didn't skip a skill with disable-model-invocation: true"
-	# A reworded description, with a commit that also rewrites one of its cases.
 	c=$(tgcommit "$r" "$b0" tgskill "$r" alpha 'Use for alpha work and alpha reports.') &&
 		printf -- '---\ntags: [trigger, "starts:knackpack:alpha"]\n---\n\nTuned alpha prompt.\n' >"$r/evals/trigger-alpha-starts/prompt.md" &&
 		git -C "$r" commit -qam tuned && c=$(git -C "$r" rev-parse HEAD) && tgrun "$s" "$r" "$c"
@@ -2930,13 +2490,10 @@ for s in $shells; do
 	tgrun "$s" "$r" "$c"
 	[ "$tgx" = 0 ] && grep -q '^  pass     knackpack:alpha' "$tmp/tg-out" && [ "$(tgcalls "$r")" = 4 ] ||
 		tgfail "ran the cases again for a description it had measured"
-	# A description that stops the skill starting, then one that starts it where it mustn't.
 	c=$(tgcommit "$r" "$b0" tgskill "$r" alpha 'Use for alpha work. STUB-NO-START') && tgrun "$s" "$r" "$c"
 	[ "$tgx" = 1 ] && grep -q '^  BLOCKED  knackpack:alpha: started 1/1 -> 0/1, stayed quiet 1/1 -> 1/1$' "$tmp/tg-out" &&
 		[ -f "$(sed -n 's/^           - trigger-alpha-starts (starts): 1\/1 -> 0\/1; result: //p' "$tmp/tg-out")" ] && [ "$(tgcalls "$r")" = 6 ] ||
 		tgfail "didn't block a description that stops the skill starting, measuring only the new version"
-	# The failing run's trace is kept in the store, named in the report, and
-	# the folder --keep-temp kept for it is gone.
 	t=$(sed -n 's/^           - trigger-alpha-starts (starts): 1\/1 -> 0\/1; result: //p' "$tmp/tg-out") && t=${t%.result.json}.trace-1.jsonl
 	[ "$(cat "$t" 2>/dev/null)" = '{"stub-trace":"cand trigger-alpha-starts 1"}' ] &&
 		grep -qxF "             trace on $(git -C "$r" rev-parse --short "$c"): $t" "$tmp/tg-out" &&
@@ -2951,14 +2508,12 @@ for s in $shells; do
 	c=$(tgcommit "$r" "$b0" tgskill "$r" alpha 'Use for alpha work. STUB-FIRES') && tgrun "$s" "$r" "$c"
 	[ "$tgx" = 1 ] && grep -q '^  BLOCKED  knackpack:alpha: started 1/1 -> 1/1, stayed quiet 1/1 -> 0/1$' "$tmp/tg-out" ||
 		tgfail "didn't block a description that starts the skill where it mustn't"
-	# No case for the component, through the hook.
 	c=$(tgcommit "$r" "$b0" tgskill "$r" beta 'Use for beta work and beta reports.') &&
 		printf 'refs/heads/x %s refs/heads/x %s\n' "$c" 0000000000000000000000000000000000000000 >"$tmp/tg-push" &&
 		tgrun "$s" "$r" --hook <"$tmp/tg-push"
 	[ "$tgx" = 1 ] && grep -q '^  NOT MEASURED knackpack:beta: no case on origin/main is tagged trigger' "$tmp/tg-out" &&
 		grep -q '^trigger-gate: push stopped; git push --no-verify skips this check$' "$tmp/tg-out" ||
 		tgfail "didn't block, through the hook, a description no case measures"
-	# A run that fails, then the same description once claude works.
 	n=$(tgcalls "$r")
 	c=$(tgcommit "$r" "$b0" tgskill "$r" alpha 'Use for alpha work, again.') && KP_STUB_BROKEN=1 && export KP_STUB_BROKEN && tgrun "$s" "$r" "$c"
 	unset KP_STUB_BROKEN
@@ -2967,12 +2522,6 @@ for s in $shells; do
 	tgrun "$s" "$r" "$c"
 	[ "$tgx" = 0 ] && [ "$(tgcalls "$r")" = $((n + 2)) ] || tgfail "kept a failed run's result, or didn't measure the description once claude worked"
 	[ -z "$(git -C "$r" worktree list --porcelain | grep '^worktree ' | sed 1d)" ] || { fail "trigger-gate.sh under $s left a worktree behind"; tg_ok=0; }
-	# --rerun, which only the maintainer starts: N more runs a side, pooled
-	# with the kept first runs and earlier reruns, compared as strictly, and
-	# kept under its own key, so the same rerun costs nothing and the gate
-	# pools it without running anything. A first run that missed against a
-	# base that never misses still blocks; a base that misses a rerun too
-	# passes.
 	c=$(tgcommit "$r" "$b0" tgskill "$r" alpha 'Use for alpha work. STUB-FIRST-MISS') && tgrun "$s" "$r" "$c"
 	[ "$tgx" = 1 ] && grep -q '^  BLOCKED  knackpack:alpha: started 1/1 -> 0/1, stayed quiet 1/1 -> 1/1$' "$tmp/tg-out" ||
 		tgfail "didn't block a first run that missed"
@@ -3011,24 +2560,18 @@ for s in $shells; do
 	[ "$tgx" = 0 ] && [ -x "$h" ] && grep -q '^exec sh -c "\$c" "\$m" --hook$' "$h" && grep -q '^m=origin/main:scripts/prompt-audit\.sh$' "$h" &&
 		! grep -q 'trigger-gate' "$h" && "$s" -n "$h" ||
 		tgfail "--install didn't write a one-line pre-push hook that runs origin/main's prompt-audit.sh --hook"
-	# prompt-audit.sh --hook runs the gate itself once the audit passes, so a
-	# hook installed before the gate existed still runs it, and runs nothing
-	# more when the audit blocks. Audit results are kept per file version, so
-	# one written beforehand stands in for a model run. paplant writes it;
-	# parun runs origin/main's prompt-audit.sh --hook under this shell, as the
-	# hook does with sh, and pahook runs the installed hook itself.
 	pa=$r/.git/knackpack-prompt-audit
-	paplant() { # <commit> <findings JSON>
+	paplant() {
 		mkdir -p "$pa" && printf '{"structured_output":{"audit_ran":true,"report":"","findings":%s}}\n' "$2" \
 			>"$pa/$(git -C "$r" rev-parse "$1:skills/alpha/SKILL.md")-skills_alpha_SKILL.md.json" &&
 			printf 'refs/heads/x %s refs/heads/x %s\n' "$1" 0000000000000000000000000000000000000000 >"$tmp/tg-push"
 	}
-	parun() { # <commit> <findings JSON>: the push of <commit> through origin/main's prompt-audit.sh --hook
+	parun() {
 		paplant "$1" "$2" &&
 			(cd "$r" && PATH="$tgb:$PATH" KP_STUB_LOG="$r.log" "$s" -c "$(git show origin/main:scripts/prompt-audit.sh)" origin/main:scripts/prompt-audit.sh --hook) <"$tmp/tg-push" >"$tmp/tg-out" 2>&1
 		tgx=$?
 	}
-	pahook() { # <commit> <findings JSON>: the push of <commit> through the installed hook
+	pahook() {
 		paplant "$1" "$2" && (cd "$r" && PATH="$tgb:$PATH" KP_STUB_LOG="$r.log" "$s" "$h" origin x) <"$tmp/tg-push" >"$tmp/tg-out" 2>&1
 		tgx=$?
 	}
@@ -3041,8 +2584,11 @@ for s in $shells; do
 		parun "$c" '[{"location":"x","confidence":"high","action":"fix","summary":"planted"}]'
 	[ "$tgx" = 1 ] && grep -q '^  BLOCKED  skills/alpha/SKILL.md' "$tmp/tg-out" && ! grep -q '^trigger-gate:' "$tmp/tg-out" &&
 		[ "$(tgcalls "$r")" = "$n" ] || tgfail "prompt-audit.sh --hook ran the gate after an audit that blocked"
-	# A branch that edits or deletes the gate, or edits the audit, committed or
-	# not, is still judged by origin/main's copies through the installed hook.
+	n=$(tgcalls "$r")
+	tgcomment() { printf 'exit 0 # planted\n' >"$r/scripts/planted.sh" && printf '#!/bin/sh\nexit 0\n' >"$r/scripts/no-comments.sh"; }
+	c=$(tgcommit "$r" "$b0" tgcomment) && pahook "$c" '[]'
+	[ "$tgx" = 1 ] && grep -q '^scripts/planted.sh:1: comment$' "$tmp/tg-out" && ! grep -q '^prompt-audit: [0-9a-f]* changes' "$tmp/tg-out" && [ "$(tgcalls "$r")" = "$n" ] ||
+		tgfail "the hook let a push with a comment through, or judged it by the branch's own check"
 	tgnogate() { printf '#!/bin/sh\nexit 0\n' >"$r/scripts/trigger-gate.sh"; }
 	c=$(tgcommit "$r" "$b0" tgskill "$r" alpha 'Use for alpha work. STUB-NO-START, gate edited') &&
 		tgnogate && git -C "$r" commit -qam 'gate edited' && c=$(git -C "$r" rev-parse HEAD) && pahook "$c" '[]'
@@ -3061,13 +2607,10 @@ for s in $shells; do
 	git -C "$r" update-ref -d refs/remotes/origin/main && pahook "$c" '[]'
 	[ "$tgx" = 2 ] && grep -q 'no origin/main to read the checks from' "$tmp/tg-out" || tgfail "the hook let a push through with no origin/main"
 	git -C "$r" update-ref refs/remotes/origin/main "$b0"
-	# The audit caps each file by its size, $0.05 per 1,000 bytes from $2 to
-	# $8, or at KNACKPACK_AUDIT_BUDGET, and stops before running anything
-	# when the caps add up to more than KNACKPACK_AUDIT_MAX_USD (default 12).
-	tgagents() { # <repository> <bytes>...: one new agent of each size
+	tgagents() {
 		mkdir -p "$1/agents" && tga=$1 && shift && for b in "$@"; do head -c "$b" /dev/zero | tr '\0' a >"$tga/agents/size-$b.md" || return 1; done
 	}
-	paaudit() { # <commit> [<variable assignment>]: the audit of <commit>, run by hand
+	paaudit() {
 		: >"$r.log.audit"
 		(cd "$r" && PATH="$tgb:$PATH" KP_STUB_LOG="$r.log" env ${2:+"$2"} "$s" "$here/scripts/prompt-audit.sh" "$1") >"$tmp/tg-out" 2>&1
 		tgx=$?
@@ -3085,14 +2628,10 @@ for s in $shells; do
 	c=$(tgcommit "$r" "$b0" tgagents "$r" 100003) && paaudit "$c" KNACKPACK_AUDIT_MAX_USD=4.99
 	[ "$tgx" = 2 ] && grep -q 'estimated at up to \$5.00, .*KNACKPACK_AUDIT_MAX_USD=4.99;' "$tmp/tg-out" && [ ! -s "$r.log.audit" ] ||
 		tgfail "the audit didn't stop a file whose size-scaled cap is over KNACKPACK_AUDIT_MAX_USD"
-	# --ensure, which the repository's SessionStart hook runs: silent and exit 0
-	# everywhere; it installs origin/main's hook only in a clone of the
-	# canonical repository, brings knackpack's own older hook up to date, and
-	# leaves anyone else's alone.
 	git -C "$r" checkout -q --detach "$b0" && rm -f "$h"
 	(cd "$r" && "$s" scripts/prompt-audit.sh --ensure) >"$tmp/tg-out" 2>&1
 	[ $? = 0 ] && [ ! -s "$tmp/tg-out" ] && [ ! -e "$h" ] || tgfail "--ensure did something in a clone with no origin"
-	git -C "$r" remote add origin "$(printf 'https:%s' //github.com/someone-else/knackpack.git)" # written so lychee doesn't read it as a link
+	git -C "$r" remote add origin "$(printf 'https:%s' //github.com/someone-else/knackpack.git)"
 	(cd "$r" && "$s" scripts/prompt-audit.sh --ensure) >"$tmp/tg-out" 2>&1
 	[ $? = 0 ] && [ ! -s "$tmp/tg-out" ] && [ ! -e "$h" ] || tgfail "--ensure installed the hook in a fork's clone"
 	git -C "$r" remote set-url origin git@github.com:BezMoradi/knackpack.git
@@ -3105,7 +2644,6 @@ for s in $shells; do
 	(cd "$r" && "$s" scripts/prompt-audit.sh --ensure) >"$tmp/tg-out" 2>&1
 	[ $? = 0 ] && grep -q '^knackpack: updated this clone' "$tmp/tg-out" && grep -q '^exec sh -c "\$c" "\$m" --hook$' "$h" ||
 		tgfail "--ensure didn't bring knackpack's older hook up to date"
-	# A branch whose script would write a stub of its own still gets main's.
 	tgownstub() { sed 's/^exec sh -c "\$c" "\$m" --hook'"'"'$/exec sh scripts\/prompt-audit.sh --hook # a stub of the branch'"'"'/' scripts/prompt-audit.sh >"$r/scripts/prompt-audit.sh"; }
 	c=$(tgcommit "$r" "$b0" tgownstub) && grep -q '# a stub of the branch' "$r/scripts/prompt-audit.sh" && rm -f "$h" &&
 		(cd "$r" && "$s" scripts/prompt-audit.sh --ensure) >"$tmp/tg-out" 2>&1
@@ -3121,22 +2659,6 @@ for s in $shells; do
 done
 [ "$tg_ok" = 1 ] && pass "scripts/trigger-gate.sh skips, passes, blocks and reuses its results as it should, with a stand-in for claude, under$shells"
 
-# scripts/review-scope.sh, which every reviewer runs to resolve its review's
-# scope, so the reviewers of one combined review read the same snapshot
-# against the same base. In throwaway repositories whose origin is a local
-# bare repository, with a stand-in gh, so nothing uses the network: a branch
-# with commits and staged, unstaged, untracked and ignored files gives the
-# starting state that the protocol's own step 2 commands give, the merge base
-# with origin's default branch and the files between them, the same output
-# twice, and leaves the status, the index, HEAD and the refs as they were.
-# --after finds the state unchanged. With no remote and no target it compares
-# with HEAD and says so, with a named local branch it uses that, and with
-# nothing to review it takes the last commit. A filter or fsmonitor that isn't
-# Git LFS's is noted and run on the user's own branch, but on a pull request's
-# branch, or one whose remote is a URL, it runs nothing and pins HEAD with a
-# refused= line, unless --own is given. A pull request number gives its head
-# and its merge base with its base branch. It refuses a folder inside the
-# repository, a folder outside one and bad usage.
 scope_ok=1
 grep -qF 'sh "${CLAUDE_PLUGIN_ROOT}/scripts/review-scope.sh" <dir> <target>' scripts/review-protocol.md ||
 	{ fail "scripts/review-protocol.md doesn't run sh \"\${CLAUDE_PLUGIN_ROOT}/scripts/review-scope.sh\" <dir> <target>"; scope_ok=0; }
@@ -3155,7 +2677,7 @@ for s in $shells; do
 		printf 'c\n' >"$w/c.txt" && git -C "$w" add c.txt && git -C "$w" commit -q -m three &&
 		printf 'staged\n' >"$w/s.txt" && git -C "$w" add s.txt && printf 'unstaged\n' >>"$w/a.txt" && printf 'untracked\n' >"$w/u.txt" ||
 		{ fail "couldn't make a repository to try scripts/review-scope.sh in"; scope_ok=0; continue; }
-	sc() { (cd "$sw" && "$s" "$here/scripts/review-scope.sh" "$@" 2>"$tmp/err"); } # with $sw the repository
+	sc() { (cd "$sw" && "$s" "$here/scripts/review-scope.sh" "$@" 2>"$tmp/err"); }
 	has() { printf '%s\n' "$out" | grep -qxF -- "$1" || { fail "review-scope.sh under $s $2 printed no line $1: $out"; scope_ok=0; }; }
 	sw=$w
 	ix=$(cksum <"$w/.git/index") st=$(cd "$w" && GIT_OPTIONAL_LOCKS=0 git status --porcelain) hd=$(git -C "$w" rev-parse HEAD) refs=$(git -C "$w" for-each-ref)
@@ -3179,7 +2701,6 @@ for s in $shells; do
 		{ fail "review-scope.sh --after under $s didn't find the state unchanged: $out"; scope_ok=0; }
 	out=$(sc "$q/d" trunk) && has target_source=named "given trunk" && has "base=$base" "given trunk"
 	out=$(sc "$q/d" trunk..feature) && has "snapshot=$hd" "given trunk..feature" && has "base=$base" "given trunk..feature" && has snapshot_source=range "given trunk..feature"
-	# Filters and fsmonitor: each probe leaves a file when git runs it.
 	printf '*.txt filter=probe\n' >"$w/.gitattributes"
 	git -C "$w" config filter.probe.clean "touch '$q/filter-ran'; cat"
 	out=$(sc "$q/d") && has filters=other "with a filter on the user's branch" && has state=full "with a filter on the user's branch"
@@ -3202,7 +2723,6 @@ for s in $shells; do
 	out=$(sc "$q/d") && has filters=git-lfs "with only Git LFS's filter" && has state=full "with only Git LFS's filter"
 	case $out in *refused=*) fail "review-scope.sh under $s refused over Git LFS's own filter"; scope_ok=0 ;; esac
 	git -C "$w" config --unset filter.lfs.clean
-	# No remote: HEAD with a note, a named local branch, or the last commit.
 	sw=$q/lone
 	git init -q "$sw" && git -C "$sw" config user.name check && git -C "$sw" config user.email check@example.com &&
 		printf '1\n' >"$sw/f" && git -C "$sw" add f && git -C "$sw" commit -q -m one && git -C "$sw" branch start &&
@@ -3214,8 +2734,6 @@ for s in $shells; do
 	out=$(sc "$q/d" start) && has "base=$one" "given a local branch" && has base_source=merge-base "given a local branch" && has files_changed=2 "given a local branch"
 	git -C "$sw" checkout -q -- f
 	out=$(sc "$q/d") && has "base=$one" "with nothing to review" && has base_source=last-commit "with nothing to review"
-	# A commit's ID is what gets reviewed, against its parent, even off the
-	# checked-out branch; a branch whose name is hex stays a base.
 	git -C "$sw" checkout -q -b side && printf '3\n' >"$sw/h" && git -C "$sw" add h && git -C "$sw" commit -q -m side &&
 		side=$(git -C "$sw" rev-parse HEAD) && git -C "$sw" checkout -q - && git -C "$sw" branch abcdef12 start ||
 		{ fail "couldn't make a commit off the branch to try scripts/review-scope.sh with"; scope_ok=0; continue; }
@@ -3224,10 +2742,8 @@ for s in $shells; do
 	out=$(sc "$q/d" "$(printf '%s' "$two" | cut -c1-7)") && has "snapshot=$two" "given a short commit ID" && has "base=$one" "given a short commit ID"
 	out=$(sc "$q/d" "$one") && has "snapshot=$one" "given a root commit" && has base_source=empty-tree "given a root commit" && has files_changed=1 "given a root commit"
 	out=$(sc "$q/d" abcdef12) && has "base=$one" "given a branch named like a commit ID" && has base_source=merge-base "given a branch named like a commit ID"
-	# A pull request, through a gh that answers as GitHub would and a remote
-	# whose GitHub URL git rewrites to the local bare repository.
 	sw=$q/prw
-	gurl=$(printf 'https:%s' //github.com/acme/widgets) # the remote's URL, written so lychee doesn't read it as a link
+	gurl=$(printf 'https:%s' //github.com/acme/widgets)
 	git init -q "$sw" && git -C "$sw" symbolic-ref HEAD refs/heads/trunk && git -C "$sw" config user.name check && git -C "$sw" config user.email check@example.com &&
 		git -C "$sw" config url."$q/origin.git".insteadOf "$gurl.git" &&
 		git -C "$sw" remote add origin "$gurl.git" && git -C "$w" push -q origin feature:refs/pull/5/head ||
@@ -3237,7 +2753,6 @@ for s in $shells; do
 	out=$(PATH="$q/bin:$PATH" sc "$q/d" 5) && has pr=5 "given a pull request" && has "snapshot=$hd" "given a pull request" &&
 		has "base=$base" "given a pull request" && has snapshot_source=pull-request "given a pull request" && has files_changed=2 "given a pull request" ||
 		{ fail "review-scope.sh under $s failed on a pull request: $out"; scope_ok=0; }
-	# Refusals.
 	out=$(sc "$sw/.git") && { fail "review-scope.sh under $s accepted a folder inside the repository"; scope_ok=0; }
 	case $out in error=*) ;; *) fail "review-scope.sh under $s gave no error= line for a folder inside the repository: $out"; scope_ok=0 ;; esac
 	out=$(cd "$tmp" && "$s" "$here/scripts/review-scope.sh" "$q/d") && { fail "review-scope.sh under $s ran outside a git repository"; scope_ok=0; }
@@ -3247,13 +2762,6 @@ for s in $shells; do
 done
 [ "$scope_ok" = 1 ] && pass "scripts/review-scope.sh resolves the snapshot and base as the review protocol's steps 2 to 4 do under$shells"
 
-# The context hook, under the same shells: silent on stderr, exit 0, nothing
-# below 400,000 tokens, after a compaction, for a subagent's usage, for the
-# checkpoint command and /compact, for a transcript that is a symbolic link,
-# when turned off (KNACKPACK_CONTEXT=off winning over the EVAL_KNACKPACK_CONTEXT
-# that evals set) or under `claude -p`, and valid JSON with a warning at 400,000
-# and the request to stop at 500,000, also under `claude -p` when an eval sets
-# EVAL_KNACKPACK_CONTEXT=on.
 context_ok=1
 usage() { printf '{"isSidechain":%s,"type":"assistant","message":{"usage":{"input_tokens":5,"cache_creation_input_tokens":0,"cache_read_input_tokens":%s,"output_tokens":1000}}}\n' "$1" "$2"; }
 usage false 100000 >"$tmp/ctx-low.jsonl"
@@ -3262,7 +2770,7 @@ usage false 520000 >"$tmp/ctx-stop.jsonl"
 { usage false 520000 && printf '{"isSidechain":false,"type":"system","subtype":"compact_boundary"}\n'; } >"$tmp/ctx-compacted.jsonl"
 { usage false 100000 && usage true 900000; } >"$tmp/ctx-side.jsonl"
 ln -s "$tmp/ctx-stop.jsonl" "$tmp/ctx-link.jsonl"
-xrun() { # <shell> <transcript> <prompt> <env assignments...>
+xrun() {
 	s=$1 t=$2 p=$3
 	shift 3
 	printf '{"session_id":"x","transcript_path":"%s","prompt":"%s"}' "$tmp/ctx-$t.jsonl" "$p" |
@@ -3298,13 +2806,8 @@ done
 grep -q 'context\.sh' hooks/hooks.json || { fail "hooks/hooks.json doesn't run hooks/context.sh"; context_ok=0; }
 [ "$context_ok" = 1 ] && pass "context hook under$shells"
 
-# The compaction hook, under the same shells: exit 0 with nothing on stderr,
-# its instructions for the summary in every session, headless ones included,
-# as plain text, which Claude Code doesn't read as JSON, and within the 10,000
-# characters it keeps; nothing with KNACKPACK_COMPACT=off or, for evals,
-# EVAL_KNACKPACK_COMPACT=off; and hooks.json running it before compaction.
 compact_ok=1
-prun() { # <shell> <env assignments...>
+prun() {
 	s=$1
 	shift
 	printf '{"session_id":"x","hook_event_name":"PreCompact","trigger":"auto","custom_instructions":null}' |
@@ -3326,18 +2829,10 @@ for s in $shells; do
 		[ ! -s "$tmp/out" ] || { fail "compaction hook under $s with $v printed something"; compact_ok=0; }
 	done
 done
-# The gate, KNACKPACK_COMPACT_GATE=on: a manual /compact in an attended
-# session goes ahead with a checkpoint newer than the session's marker, or
-# with one and no marker yet, and with "skip-checkpoint" in its instructions,
-# and is stopped with exit 2 and a message on stderr otherwise, the
-# instructions printed only when it goes ahead. An automatic compaction, a
-# headless run, input with no session ID and a marker folder that is a
-# symbolic link always go ahead; and a compaction that goes ahead moves the
-# marker on, so the next one needs a newer checkpoint.
-gev() { # <trigger> <custom_instructions JSON> [scratchpad_dir]
+gev() {
 	printf '{"session_id":"s1","hook_event_name":"PreCompact","trigger":"%s","custom_instructions":%s%s}' "$1" "$2" "${3:+,\"scratchpad_dir\":\"$3\"}"
 }
-grun() { # <shell> <expected exit> <label> <env assignments...>, input on stdin
+grun() {
 	s=$1 want=$2 label=$3
 	shift 3
 	env -u KNACKPACK_COMPACT -u EVAL_KNACKPACK_COMPACT -u KNACKPACK_COMPACT_GATE -u EVAL_KNACKPACK_COMPACT_GATE \
@@ -3389,24 +2884,14 @@ if command -v jq >/dev/null 2>&1; then
 		{ fail "hooks/hooks.json doesn't run hooks/compact.sh before compaction"; compact_ok=0; }
 fi
 [ "$compact_ok" = 1 ] && pass "compaction hook and its opt-in gate under$shells ($size bytes)"
-fi # end of what --fast skips; the version check below needs higher
+fi
 
-# The update hook, under the same shells, reading changelogs of its own with
-# --from instead of GitHub: JSON naming both versions and holding only the
-# entries newer than the installed one, within the 10,000 characters Claude
-# Code keeps, with control characters and changelog tags removed; nothing when
-# the installed version is current or newer, the changelog has no heading it
-# can read or can't be read, after a compaction, in headless sessions, or with
-# KNACKPACK_UPDATE_CHECK=off or one of Claude Code's switches for update
-# traffic, which KNACKPACK_UPDATE_CHECK=on overrides. CHANGELOG.md's headings,
-# which installed copies parse, keep their form, newest first, with the newest
-# the plugin's version; and no other hook names a network tool.
-higher() { # <a> <b>: a is a higher x.y.z than b
+higher() {
 	printf '%s\n%s\n' "$1" "$2" | awk -F. '
 		NR == 1 { for (i = 1; i <= 3; i++) a[i] = $i + 0; next }
 		{ for (i = 1; i <= 3; i++) { if (a[i] > $i + 0) exit 0; if (a[i] < $i + 0) exit 1 }; exit 1 }'
 }
-if [ "$fast" = 0 ]; then # the tests --fast skips go on
+if [ "$fast" = 0 ]; then
 update_ok=1
 mkdir -p "$tmp/upd/.claude-plugin"
 printf '{"name":"knackpack","version":"0.97.0"}\n' >"$tmp/upd/.claude-plugin/plugin.json"
@@ -3420,7 +2905,7 @@ printf '# Changelog\n\n## 0.99.0 (2026-12-02)\n\n- Bell \007 and escape \033[2J 
 	i=200
 	while [ "$i" -gt 97 ]; do printf '## 0.%s.0 (2026-12-01)\n\n- An entry long enough that a hundred of them pass the cap on what the hook prints for Claude to read.\n\n' "$i"; i=$((i - 1)); done
 } >"$tmp/upd-big.md"
-urun() { # <shell> <changelog> <source> <env assignments...>
+urun() {
 	s=$1 c=$2 src=$3
 	shift 3
 	printf '{"session_id":"x","source":"%s"}' "$src" |
@@ -3470,8 +2955,6 @@ heads=$(grep -E '^## ' CHANGELOG.md)
 bad=$(printf '%s\n' "$heads" | grep -vE '^## [0-9]+\.[0-9]+\.[0-9]+ \([0-9]{4}-[0-9]{2}-[0-9]{2}\)$' | head -n 1)
 [ -z "$bad" ] || { fail "CHANGELOG.md heading isn't \"## <version> (<date>)\": $bad"; update_ok=0; }
 top=$(printf '%s\n' "$heads" | head -n 1 | cut -d ' ' -f 2)
-# A notes branch keeps this check: it bumps nothing, so an entry of its own
-# fails here.
 why=
 [ "$notes" = 0 ] || why="; a notes branch leaves the entry and the bump to the step that combines it with the others"
 [ "$top" = "$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' .claude-plugin/plugin.json)" ] ||
@@ -3489,35 +2972,25 @@ if command -v jq >/dev/null 2>&1; then
 fi
 [ "$update_ok" = 1 ] && pass "update hook under$shells, and CHANGELOG.md's headings"
 
-# The reply-format hook, under the same shells, on events of its own: exit 0
-# with nothing on stderr every time; nothing for a reply whose findings and
-# verdict lines are right, an adjudicator's reply with the verdict line alone,
-# an agent outside knackpack, a SubagentStop that follows a send-back or comes
-# in auto mode or after a hand-back, input that isn't JSON, a field name quoted
-# inside the reply, KNACKPACK_REPLY_CHECK=off and a state folder it doesn't own;
-# one denial, naming the line, for a hand-back whose lines are missing or
-# malformed, then nothing for that agent's next hand-back; the same message as
-# additionalContext on SubagentStop; markers only for denials, and those
-# untouched for 30 days deleted; and hooks.json running it on both events.
 reply_ok=1
 okv='knackpack-findings/1: critical=0 high=1 medium=0 low=0 blocking=1\nknackpack-verdict/1: block'
-hb() { # <agent type> <agent id> <message, JSON-escaped>
+hb() {
 	printf '{"session_id":"s","hook_event_name":"PreToolUse","tool_name":"SubagentHandback","tool_input":{"message":"%s"},"tool_use_id":"t","agent_id":"%s","agent_type":"%s"}' "$3" "$2" "$1"
 }
-st() { # <stop_hook_active> <permission mode> <message, JSON-escaped> [transcript]
+st() {
 	printf '{"session_id":"s","hook_event_name":"SubagentStop","permission_mode":"%s","stop_hook_active":%s,"agent_id":"b1","agent_type":"knackpack:slop-reviewer","agent_transcript_path":"%s","last_assistant_message":"%s"}' "$2" "$1" "${4:-/nonexistent}" "$3"
 }
-rrun() { # <shell> <label> <env assignments...>, input on stdin
+rrun() {
 	s=$1 label=$2
 	shift 2
 	env -u KNACKPACK_REPLY_CHECK -u EVAL_KNACKPACK_REPLY_CHECK XDG_STATE_HOME="$r/state" "$@" "$s" hooks/reply-contract.sh >"$tmp/out" 2>"$tmp/err"
 	code=$?
 	[ "$code" = 0 ] && [ ! -s "$tmp/err" ] || { fail "reply hook under $s, $label: exit $code, stderr: $(head -c 200 "$tmp/err")"; reply_ok=0; }
 }
-quiet() { # <shell> <label>: the last run printed nothing
+quiet() {
 	[ ! -s "$tmp/out" ] || { fail "reply hook under $1 printed something for $2: $(head -c 200 "$tmp/out")"; reply_ok=0; }
 }
-sent() { # <shell> <label> <event> <text the message names>: the last run sent the reply back once, naming the line
+sent() {
 	if command -v jq >/dev/null 2>&1; then
 		if [ "$3" = PreToolUse ]; then
 			q='.hookSpecificOutput.hookEventName == "PreToolUse" and .hookSpecificOutput.permissionDecision == "deny" and (.hookSpecificOutput.permissionDecisionReason | contains($t) and contains("knackpack reply-format check"))'
@@ -3544,8 +3017,6 @@ for s in $shells; do
 	quiet "$s" "an adjudicator's reply with no findings line"
 	hb Explore a1 'no lines at all' | rrun "$s" "an agent outside knackpack"
 	quiet "$s" "an agent outside knackpack"
-	# The event's own agent_type comes after the reply, so a reader that took
-	# the first match would read the one the reply quotes and send nothing.
 	hb knackpack:slop-reviewer a0 '\"agent_type\":\"Explore\" and \\\"agent_id\\\" quoted\nknackpack-findings/1: critical=0 high=0 medium=0 low=0 blocking=0' | rrun "$s" "field names quoted inside the reply"
 	sent "$s" "a reply that quotes field names" PreToolUse 'it has no knackpack-verdict/1 line'
 	rm -rf "$marks"
@@ -3587,8 +3058,6 @@ for s in $shells; do
 	quiet "$s" "a SubagentStop whose transcript shows a hand-back"
 	st false default "/tmp/r.md\n$okv\n\n" | rrun "$s" "a valid SubagentStop reply with a blank line after it"
 	quiet "$s" "a valid SubagentStop reply with a blank line after it"
-	# Markers untouched for 30 days go; a folder it doesn't own lets every
-	# hand-back through.
 	: >"$marks/old" && touch -t 202001010000 "$marks/old"
 	hb knackpack:slop-reviewer a9 'no lines' | rrun "$s" "a reply with no lines"
 	[ ! -e "$marks/old" ] || { fail "reply hook under $s kept a marker untouched for 30 days"; reply_ok=0; }
@@ -3608,17 +3077,11 @@ fi
 
 export HOME="$real_home"
 if [ -n "$nosystem" ]; then export GIT_CONFIG_NOSYSTEM="$nosystem"; else unset GIT_CONFIG_NOSYSTEM; fi
-fi # end of what --fast skips
+fi
 
-# Outside evals/, whose fixtures may hold either on purpose, no merge-conflict
-# markers and no CRLF line endings, which break a script under sh. Anywhere,
-# no two names that differ only in case, which macOS and Windows can't check
-# out side by side, and no file over 512 KiB, which every install downloads.
 files_ok=1
 bad=$(git grep --untracked -lE '^(<{7}|\|{7}|>{7})( |$)' -- . ':(exclude)evals' | tr '\n' ' ')
 [ -z "$bad" ] || { fail "merge-conflict markers in: $bad"; files_ok=0; }
-# The name follows a tab in --eol's output, and the size the first spaces in
-# wc's, so a name with spaces in it comes out whole.
 bad=$(git -c core.quotePath=false ls-files --eol -- . ':(exclude)evals' | awk -F '\t' '$1 ~ /^i\/(crlf|mixed) / { print $2 }' | tr '\n' ' ')
 [ -z "$bad" ] || { fail "CRLF line endings in: $bad"; files_ok=0; }
 bad=$(git -c core.quotePath=false ls-files | tr '[:upper:]' '[:lower:]' | sort | uniq -d | tr '\n' ' ')
@@ -3628,19 +3091,12 @@ bad=$(git ls-files -z --cached --others --exclude-standard | xargs -0 wc -c 2>/d
 [ -z "$bad" ] || { fail "files over 512 KiB: $bad"; files_ok=0; }
 [ "$files_ok" = 1 ] && pass "no conflict markers, CRLF line endings, names differing only in case or files over 512 KiB"
 
-# The merge gate binds everyone, admins included. The file sets the empty
-# list outright, so applying it with PUT also removes a bypass added on GitHub.
 if jq -e '.bypass_actors == []' .github/rulesets/main.json >/dev/null 2>&1; then
 	pass "the ruleset lists no bypass actors"
 else
 	fail ".github/rulesets/main.json needs \"bypass_actors\": [], so the ruleset binds everyone, admins included"
 fi
 
-# Claude's review of pull requests only reviews, as .claude/CLAUDE.md says:
-# its token can't push or merge, it has no tool that edits files, it may run
-# only its three commands and Claude Code's read-only ones, and nothing sets it
-# up to commit. Comment lines are left out, as the action leaves them out of
-# claude_args.
 wf=.github/workflows/claude-code-review.yml
 review_ok=1
 review_fail() {
@@ -3648,12 +3104,10 @@ review_fail() {
 	review_ok=0
 }
 grep -v '^[[:space:]]*#' "$wf" >"$tmp/wf"
-# The review job, from its key to the next job's.
 awk '/^[^[:space:]]/ { injobs = ($0 ~ /^jobs:/); job = ""; next }
 	injobs && /^  [^[:space:]]/ { job = $0; sub(/^  /, "", job); sub(/:.*/, "", job); next }
 	injobs && job == "review"' "$tmp/wf" >"$tmp/review"
 [ -s "$tmp/review" ] || review_fail "has no review job"
-# Its permissions, one per line under the job's permissions key.
 perms=$(awk '
 	function indent(s) { match(s, /^ */); return RLENGTH }
 	/^    permissions:/ { on = 1; v = $0; sub(/^    permissions:[[:space:]]*/, "", v); sub(/[[:space:]]*#.*/, "", v); if (v != "") print v; next }
@@ -3663,8 +3117,7 @@ perms=$(awk '
 	review_fail "the review job's permissions must be exactly contents: read and pull-requests: write, one per line, not: ${perms:-none}"
 grep -Eq '^[[:space:]]+github_token:[[:space:]]*[$][{][{][[:space:]]*github[.]token[[:space:]]*[}][}][[:space:]]*(#.*)?$' "$tmp/review" ||
 	review_fail "the review must pass github_token: \${{ github.token }}, or the action may use the Claude app's token, which can push"
-# The tool rules, each a double-quoted, comma-separated list after its flag.
-tool_list() { # <flag, as a sed pattern>
+tool_list() {
 	sed -n "s/.*--$1[[:space:]=]*\"\([^\"]*\)\".*/\1/p" "$tmp/review" | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; /^$/d'
 }
 denied=$(tool_list 'disallowed-\{0,1\}[Tt]ools')
@@ -3679,36 +3132,18 @@ pr='${{ github.event.pull_request.number }}'
 extra=$(tool_list 'allowed-\{0,1\}[Tt]ools' | grep -vxF -e "Bash(gh pr diff $pr)" -e "Bash(gh pr diff $pr --name-only)" -e "Bash(gh pr view $pr)" \
 	-e mcp__github_inline_comment__create_inline_comment | tr '\n' ' ')
 [ -z "$extra" ] || review_fail "--allowedTools approves more than the three gh pr commands and the inline-comment tool: $extra"
-# Anywhere in the workflow: the inputs and tools that let Claude commit, push
-# or merge, and the permission modes that would run commands nobody approved.
 bad=$(grep -oE -e 'use_commit_signing|ssh_signing_key|mcp__github_file_ops|mcp__github(__|[^_[:alnum:]]|$)' \
 	-e 'dangerously-skip-permissions|--permission-mode|bypassPermissions' "$tmp/wf" | sed 's/[^_[:alnum:]-]$//' | LC_ALL=C sort -u | tr '\n' ' ')
 [ -z "$bad" ] || review_fail "gives Claude a way to commit, push or merge, or to run commands nobody approved: $bad"
 [ "$review_ok" = 1 ] && pass "Claude's pull request review can't edit files or push: its token, tool rules and permission mode"
 
-# Linters, each run when it's installed, on the files git tracks or would add
-# outside evals/, whose fixtures hold the defects their cases are about, and
-# outside npm's lockfile. CI's Linux job installs the versions pinned in
-# .github/linters and sets KNACKPACK_LINTERS=required, so a missing one fails
-# there; KNACKPACK_LINTERS=off skips them all, as CI's macOS job does.
-# ShellCheck reads every script as POSIX sh and reports warnings and errors;
-# its notes here are idioms the scripts use on purpose. lychee fails a link
-# whose host can't be reached or that answers 4xx other than 429. A rate
-# limit, server error or timeout passes, since a later run would, and a
-# required check mustn't fail at random. With GITHUB_TOKEN set, zizmor runs
-# its online audits too and lychee gets GitHub's higher rate limit. gitleaks
-# prints what it finds redacted. A link to a file on this repository's main
-# branch is checked against the file in this checkout instead, which is what
-# main will serve once the change merges, so a file the change adds, such as
-# CHANGELOG.md, which the update hook fetches, doesn't fail as a 404 first.
-# --fast skips them.
 if [ "$fast" = 0 ]; then
 git -c core.quotePath=false ls-files --cached --others --exclude-standard -- . ':(exclude)evals' ':(exclude,glob)**/package-lock.json' |
 	while IFS= read -r f; do [ -f "$f" ] && printf '%s\n' "$f"; done >"$tmp/files"
-each() { tr '\n' '\0' | xargs -0 "$@"; } # <command>...: runs it on the names on stdin, one per line
-checkout_url=$(printf 'file:%s' "//$(pwd)") # this checkout as a URL, written so lychee doesn't read it as a link
+each() { tr '\n' '\0' | xargs -0 "$@"; }
+checkout_url=$(printf 'file:%s' "//$(pwd)")
 skipped=
-lint() { # <tool>
+lint() {
 	if [ "${KNACKPACK_LINTERS-}" = off ] || ! command -v "$1" >/dev/null 2>&1; then
 		if [ "${KNACKPACK_LINTERS-}" = required ]; then fail "$1 isn't installed"; else skipped="$skipped $1"; fi
 		return
@@ -3732,13 +3167,8 @@ if [ -n "$skipped" ]; then
 	if [ "${KNACKPACK_LINTERS-}" = off ]; then why='KNACKPACK_LINTERS=off'; else why='not installed'; fi
 	printf 'skip  %s:%s\n' "$why" "$skipped"
 fi
-fi # end of what --fast skips
+fi
 
-# A changed plugin needs a new version, or installed copies never update, and
-# a version below origin/main's means a merge or rebase went wrong. Files under
-# .github/ change nothing the plugin does, so a change to them alone, such as
-# Dependabot's, needs no new version. A notes branch leaves the bump to the
-# step that combines it with the others, but its version still can't be lower.
 cur=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' .claude-plugin/plugin.json)
 pub=$(git show origin/main:.claude-plugin/plugin.json 2>/dev/null | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
 if [ -z "$pub" ]; then
@@ -3753,12 +3183,6 @@ else
 	pass "version $cur (origin/main has $pub)"
 fi
 
-# Change notes, .changes/<branch>.md, are for branches combined with others
-# before a pull request: the step that combines them folds the notes into one
-# CHANGELOG.md entry, bumps the version once and deletes them. A note must
-# never reach main, since every file at the root ships, so the default run,
-# which CI runs, fails while any is left, and --notes-branch requires one. CI
-# can't pass --notes-branch: no file under .github/ may name it.
 find .changes -type f 2>/dev/null | LC_ALL=C sort >"$tmp/notes"
 nnotes=$(wc -l <"$tmp/notes" | tr -d ' ')
 if [ "$notes" = 1 ]; then

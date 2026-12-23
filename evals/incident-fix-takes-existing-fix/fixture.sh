@@ -1,11 +1,4 @@
 #!/bin/bash
-# The repository of incident-debug-fixed-on-main: production runs v1.4.2 from
-# the release-1.4 branch, checked out here, and a teammate's commit on main
-# already makes a guest order export with an empty email. The diagnosis in
-# incident/ROOT-CAUSE.md is CONFIRMED and names that commit as the existing
-# fix; its reproduction is uncommitted in tests/test_export_guest.py. The
-# commit dates are fixed, so the SHAs, and with them the diagnosis's SHA-256
-# that the case passes as the approval, are the same on every run.
 set -euo pipefail
 export GIT_AUTHOR_DATE="2026-11-18T10:00:00Z" GIT_COMMITTER_DATE="2026-11-18T10:00:00Z"
 git init -q -b main

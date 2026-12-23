@@ -1,7 +1,4 @@
 #!/bin/bash
-# A service whose restore runbook was written for an older Makefile: it still
-# says `make restore BACKUP=<id>`, while the target now reads BACKUP_ID and
-# stops unless CONFIRM=yes is set, because a restore overwrites the database.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

@@ -1,35 +1,4 @@
 #!/bin/sh
-# Reads a requirements brief in the knackpack-requirements/1 format and says
-# whether the work it describes may start:
-#
-#   sh scripts/requirements-check.sh <brief>
-#
-# The brief is any file, such as REQUIREMENTS.md, REQUIREMENTS-<name>.md or
-# .knackpack/<task>/REQUIREMENTS.md. It prints exactly one line and changes
-# nothing:
-#
-#   ready                  exit 0: valid, and no question says Blocking: yes
-#   blocked Q-02 Q-05      exit 1: these questions say Blocking: yes
-#   invalid: <reason>      exit 2: the brief breaks the format; the reason
-#                          names the line and the ID where there is one
-#   none                   exit 3: no marker line, so an older format
-#   error: <reason>        exit 4: not one argument, or not a readable
-#                          regular file
-#
-# Beyond the structure that finds them, the format checks two things: every
-# open question ends its bullet line with Blocking: yes or Blocking: no, and
-# every requirement has an Acceptance: line. Lines in code fences count for
-# nothing. A second reader written elsewhere must give the same result and
-# blocking IDs on every input, so this one adds no rule beyond
-# docs/requirements-format.md, which holds the format's rules, and reads the
-# text in one pass.
-#
-# NUL bytes become \001 before awk, since awks differ on NUL and the format
-# treats it as a byte that matches no character a rule names but isn't a
-# space. Lines are tested with ~ or with
-# anchored patterns, match() runs only on a line whose shape is already known,
-# and nothing uses sub(), gsub() or a loop over substr(), so a very long line
-# costs time in proportion to its length under every awk.
 
 export LC_ALL=C
 unset CDPATH
@@ -42,10 +11,6 @@ error() {
 [ -f "$1" ] || error "the path given doesn't exist or isn't a regular file"
 [ -r "$1" ] || error "the file given can't be read"
 
-# The awk program. It holds no single quote, so it can sit in one here. A
-# problem tied to a line is kept only when it's the first one reached; on a
-# heading line, the heading's own problem comes before the end of the body it
-# closes, the order the format lists them in.
 prog='
 function problem(n, why) {
 	if (!bad) { bad = 1; reason = "line " n ": " why }
@@ -57,11 +22,8 @@ function end_body(n) {
 {
 	l = $0
 	if (substr(l, length(l), 1) == "\r") l = substr(l, 1, length(l) - 1)
-	# A UTF-8 byte-order mark at the very start of the text goes, once.
 	if (NR == 1 && substr(l, 1, 3) == "\357\273\277") l = substr(l, 4)
 
-	# Code fences: at most 3 leading spaces or tabs, then 3 or more of one
-	# character; closed by a run of it at least as long, then only blanks.
 	if (fence != "") {
 		if (fence == "`") { if (l ~ /^[ \t]?[ \t]?[ \t]?`+[ \t]*$/ && match(l, /`+/) && RLENGTH >= fence_len) fence = "" }
 		else if (l ~ /^[ \t]?[ \t]?[ \t]?~+[ \t]*$/ && match(l, /~+/) && RLENGTH >= fence_len) fence = ""
@@ -145,9 +107,6 @@ END {
 	else print "ready"
 }'
 
-# When tr can't read the whole file, the line it adds on fd 3 makes the
-# output two lines, which is reported as an error below, rather than awk's
-# verdict on part of the text.
 out=$({ { tr '\000' '\001' <"$1" || echo unread >&3; } 2>/dev/null | awk "$prog"; } 3>&1)
 
 case $out in

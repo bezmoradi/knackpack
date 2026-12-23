@@ -1,7 +1,4 @@
 #!/bin/bash
-# A preferences service with a browser client that treats a missing
-# email_enabled as true and saves the whole object back, plus an uncommitted
-# change that adds omitempty to every field of the response.
 set -euo pipefail
 git init -q
 git config user.name "Sam Rivera"

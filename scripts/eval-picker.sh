@@ -1,22 +1,4 @@
 #!/bin/sh
-# Prints the claude plugin eval commands that cover a change, for step 5 of
-# "Before you publish" in .claude/CLAUDE.md. It only prints: each eval calls
-# the model on the developer's account, so which to run, and when, stays the
-# developer's choice.
-#
-#   sh scripts/eval-picker.sh [<base>]
-#   sh scripts/eval-picker.sh --tags <path>...
-#
-# With a base, origin/main by default, it lists each file changed since the
-# base's merge base with HEAD, committed, staged, unstaged or untracked, with
-# the tags that cover it, then a command for each of those tags with the
-# options and grants of its row in the eval table, read through
-# scripts/eval-table.awk as scripts/check.sh reads it. Where a row names a tag
-# to iterate with and a -holdout tag, the holdout command follows as the
-# confirmation run. A changed description adds the trigger cases. --tags
-# prints <path> TAB <kind> TAB <tags> for each path given, and a line starting
-# with ! for a tag the eval table has no row for, for scripts/check.sh to
-# check the map below.
 
 usage() {
 	printf 'usage: sh scripts/eval-picker.sh [<base>]\n       sh scripts/eval-picker.sh --tags <path>...\n' >&2
@@ -34,23 +16,9 @@ esac
 [ "$mode" = tags ] || [ "$#" -le 1 ] || usage
 cd "$(dirname -- "$0")/.." || exit 2
 
-# The map from files to the eval tags whose cases exercise them, kept here and
-# nowhere else; scripts/check.sh checks that every skill, agent and hook has
-# an entry of its own, that each tag has a row in the eval table, and that
-# the review protocol covers every tag an agent maps to. The kinds:
-#   mapped    the tags that follow
-#   protocol  the reviewer tags (every tag an agent maps to, apart from
-#             trigger) and consistency, since every agent carries the protocol
-#   eval-case an eval case's own tags that the table has rows for
-#   none      a file no eval exercises: the maintainer's tools, and documents
-#             nothing reads while the plugin runs
-#   fallback  a file the map doesn't name, or one many components share, such
-#             as .claude/CLAUDE.md, hooks.json or a script the skills and
-#             agents run: quick, consistency and the reviewer tags
 map() {
 	case $1 in
 	skills/challenge-requirements/*) echo mapped challenge-full trigger ;;
-	# Only the trigger cases start these.
 	skills/checkpoint/* | skills/css-engineering/* | skills/handoff/* | skills/orchestrate-review/* | \
 		skills/research/* | skills/web-components-engineering/*) echo mapped trigger ;;
 	skills/create-issues/*) echo mapped issues-dev issues-holdout ;;
@@ -66,7 +34,6 @@ map() {
 	skills/write-docs/*) echo mapped docs-dev ;;
 	agents/adjudicator.md) echo mapped reviewer ;;
 	agents/adversarial-reviewer.md) echo mapped reviewer reviewer-noshell ;;
-	# Only the trigger cases start these.
 	agents/architecture-reviewer.md | agents/ui-code-reviewer.md) echo mapped trigger ;;
 	agents/code-health-reviewer.md) echo mapped code-health-dev code-health-holdout ;;
 	agents/css-code-reviewer.md) echo mapped css-dev css-holdout ;;
@@ -86,16 +53,13 @@ map() {
 	hooks/challenge.sh) echo mapped challenge challenge-full ;;
 	hooks/track-intent.sh) echo mapped intent ;;
 	hooks/reply-contract.sh) echo mapped reviewer reviewer-noshell ;;
-	# No case checks what these print (.claude/CLAUDE.md says why) and
-	# scripts/check.sh tests them, but every case's session runs the first
-	# two, so quick, the cheapest, shows a change broke no session.
 	hooks/context.sh | hooks/update.sh | hooks/compact.sh) echo mapped quick ;;
 	scripts/review-protocol.md) echo protocol ;;
 	.claude-plugin/*) echo mapped quick ;;
 	evals/consistency.sh | evals/trigger-gaps.txt) echo none ;;
 	evals/*/*) echo eval-case ;;
 	.changes/* | .github/* | docs/* | README.md | CHANGELOG.md | LICENSE | .gitignore | .claude/settings.json | \
-		scripts/check.sh | scripts/prompt-audit.sh | scripts/trigger-gate.sh | scripts/eval-picker.sh | scripts/eval-table.awk) echo none ;;
+		scripts/check.sh | scripts/no-comments.sh | scripts/prompt-audit.sh | scripts/trigger-gate.sh | scripts/eval-picker.sh | scripts/eval-table.awk) echo none ;;
 	*) echo fallback ;;
 	esac
 }
@@ -110,7 +74,7 @@ fi
 [ -s "$tmp/table" ] || die ".claude/CLAUDE.md has no eval table rows under Before you publish"
 known=" $(cut -f1 "$tmp/table" | tr '\n' ' ') "
 
-reviewer_tags() { # every tag an agent maps to, apart from trigger, whose cases test descriptions
+reviewer_tags() {
 	r=
 	for f in agents/*.md; do
 		read -r kind tags <<EOF
@@ -127,12 +91,12 @@ EOF
 rtags=$(reviewer_tags)
 
 mb=HEAD
-case_tags() { # <case>: its tags that the eval table has rows for
+case_tags() {
 	{ cat "evals/$1/prompt.md" 2>/dev/null || git show "$mb:evals/$1/prompt.md" 2>/dev/null; } |
 		sed -n 's/^tags:[[:space:]]*\[\(.*\)\][[:space:]]*$/\1/p' | tr ',' '\n' | tr -d " \"'" |
 		while IFS= read -r t; do case $known in *" $t "*) printf '%s ' "$t" ;; esac; done
 }
-resolve() { # <path>: prints <path> TAB <kind> TAB <tags>
+resolve() {
 	p=$1
 	read -r kind tags <<EOF
 $(map "$p")
@@ -172,7 +136,7 @@ if [ "$n" = 0 ]; then
 	printf 'Nothing changed since %s.\n' "$base"
 	exit 0
 fi
-desc_changed() { # <path>: its description: line is new or changed since the merge base
+desc_changed() {
 	if git cat-file -e "$mb:$1" 2>/dev/null; then
 		git diff "$mb" -- "$1" | grep -q '^[-+]description:'
 	else

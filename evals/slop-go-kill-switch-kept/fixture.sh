@@ -1,8 +1,4 @@
 #!/bin/bash
-# An internal exports service. The uncommitted change adds the CSV export of
-# orders that finance asked for, with a switch on-call can use to turn it off
-# without a deploy. Nothing in the code sets the switch, but an incident
-# review in the repository requires one for every bulk export.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

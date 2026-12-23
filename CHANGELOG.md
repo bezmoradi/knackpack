@@ -2,6 +2,12 @@
 
 Each knackpack release, newest first. Each one starts with a heading `## <version> (<date>)`, and an entry that breaks the public interface starts with **Breaking:** and says what users need to do. Installed copies of knackpack read this file at session start to tell their users what changed since their version, so keep its headings in that form. Entries before 0.37.0 are the titles of their release commits.
 
+## 0.44.2 (2026-12-23)
+
+- Nothing changes in what the plugin does. The hooks, scripts, eval fixtures and workflows no longer carry comments; what they explained and the code can't show is in the new page `docs/script-notes.md`.
+- For maintainers: `scripts/no-comments.sh` fails on a comment, a lint suppression or a file type it can't read, in `scripts/check.sh` and in the pre-push hook, which runs it before the paid checks. In this repository, mentioning Claude in an ordinary issue or pull request comment no longer starts it; reviews, review comments and new or newly assigned issues still do.
+- No reply line, heading or file name changes.
+
 ## 0.44.1 (2026-12-23)
 
 - The hooks, `scripts/review-scope.sh` and `scripts/trigger-gate.sh` check that a folder or file is yours with POSIX `find -user` instead of the shell's `test -O`, which POSIX doesn't define, so they no longer rely on a shell having it. What they accept and refuse stays the same.

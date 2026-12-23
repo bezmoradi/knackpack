@@ -1,41 +1,4 @@
 #!/bin/sh
-# PreToolUse hook on SubagentHandback, and SubagentStop hook: check the two
-# machine-readable lines a knackpack agent's reply ends with, and send the
-# agent back once to fix them when they're missing or malformed, so a program
-# that reads them, such as a push gate, gets valid lines or none.
-#
-# Every knackpack agent's reply ends with `knackpack-verdict/1: pass` or
-# `knackpack-verdict/1: block`, with nothing after it, and every one but the
-# adjudicator has `knackpack-findings/1: critical=N high=N medium=N low=N
-# blocking=N` just before it, where a blocking count above 0 never comes with
-# pass (scripts/review-protocol.md, and "Reading knackpack from a tool" in
-# docs/reading-from-a-tool.md). This hook checks only those two lines; the
-# finding and coverage lines above them are informational, and programs drop a
-# malformed one themselves.
-#
-# Claude Code delivers a subagent's reply in one of two ways. In auto mode,
-# since 2.1.271, the subagent hands it back through the SubagentHandback tool,
-# whose PreToolUse input holds it as tool_input.message; denying the call
-# makes the subagent call it again, and Claude Code allows three denials. That
-# path has no flag saying a call follows a denial, so the hook keeps one empty
-# marker per agent ID in its own state folder,
-# ${XDG_STATE_HOME:-$HOME/.local/state}/knackpack/reply-check, creates the
-# folder, deletes markers untouched for 30 days, and denies a hand-back only
-# while its agent has no marker. Without the folder it lets every hand-back
-# through. In other modes the reply is SubagentStop's last_assistant_message,
-# and returning additionalContext keeps the subagent working; the next
-# SubagentStop then has stop_hook_active true, and the hook lets it stop. In
-# auto mode, SubagentStop's message is the subagent's closing text rather
-# than its reply, so the hook leaves SubagentStop alone there.
-#
-# It acts only for agents named knackpack:<name>. It writes nothing but its
-# markers, reads nothing but its input and, on SubagentStop, the subagent's
-# transcript, uses no network, and exits 0 on every failure, printing nothing
-# whenever it can't tell, so a problem here never holds a reply back. It runs
-# in headless sessions too, where programs read the lines most.
-# KNACKPACK_REPLY_CHECK=off turns it off; `claude plugin eval` passes a case
-# only variables named EVAL_*, so EVAL_KNACKPACK_REPLY_CHECK stands in for it
-# there.
 
 umask 077
 trap 'exit 0' EXIT
@@ -45,21 +8,9 @@ owned_by_me() { [ -n "$(find -H "$1" -prune -user "$(id -u)" 2>/dev/null)" ]; }
 setting=$(printf '%s' "${KNACKPACK_REPLY_CHECK:-${EVAL_KNACKPACK_REPLY_CHECK:-}}" | tr '[:upper:]' '[:lower:]')
 case $setting in off | 0 | false | no) exit 0 ;; esac
 
-# Reads the event's JSON with a small parser of its own, since jq isn't
-# everywhere and a pattern match could read a field's name inside a string,
-# such as a reply that quotes one. It prints nothing when the event isn't one
-# to check or anything doesn't parse, "ok" for a reply whose lines are fine,
-# and otherwise one line: the event, the agent ID, the transcript path and
-# the message for the agent, escaped for JSON, separated by tabs. Bytes, not
-# characters, so a reply in any encoding parses the same under every awk.
 result=$(LC_ALL=C awk '
 function fail() { bad = 1; i = n + 1 }
 function ws() { while (i <= n && index(" \t\r\n", substr(buf, i, 1))) i++ }
-# The JSON string that starts at i, decoded into lines in A, with i moved
-# past it; returns the number of lines. A \u escape outside ASCII becomes "?",
-# which no line this hook accepts holds. A string with no escape takes one
-# index(); one with escapes is split at its backslashes once, since stepping
-# through a long reply a character at a time is slow in some awks.
 function jstr(A,   rest, q, b, np, P, k, p, e, h, v, j, c, cur, used) {
 	split("", A)
 	rest = substr(buf, i + 1)
@@ -177,8 +128,6 @@ END {
 	r = "knackpack reply-format check, from a hook in the knackpack plugin: this reply wasn'"'"'t delivered, because " p ". Your review protocol says your reply ends with " want ", with nothing after it. " (adj ? "Fix only that line, as it says" : "Add or fix only those lines as it says: run its count command on your report file and copy the lines it prints, or, if you can'"'"'t run it, write them yourself from the report in the form it gives") ", keep the rest of your reply as it was, and give the whole reply again. This check sends a reply back once; the next one is delivered as it is."
 	tp = f["agent_transcript_path"]
 	if (tp !~ /^\/[ -~]*$/ || index(tp, "\t")) tp = ""
-	# The message is printable ASCII, since clean() made the quoted lines so,
-	# so escaping backslashes and quotes makes it a JSON string.
 	gsub(/\\/, "\\\\", r); gsub(/"/, "\\\"", r)
 	printf "%s\t%s\t%s\t%s\n", ev, id, tp, r
 }' 2>/dev/null) || exit 0
@@ -192,15 +141,11 @@ transcript=${rest%%"	"*}
 reason=${rest#*"	"}
 
 if [ "$ev" = SubagentStop ]; then
-	# A subagent that handed its reply back with the tool ends with closing
-	# text that isn't the reply; the hand-back path has checked the reply.
 	if [ -n "$transcript" ] && [ -f "$transcript" ] && grep -qF '"name":"SubagentHandback"' "$transcript" 2>/dev/null; then exit 0; fi
 	printf '{"hookSpecificOutput":{"hookEventName":"SubagentStop","additionalContext":"%s"}}\n' "$reason"
 	exit 0
 fi
 
-# PreToolUse: one denial per agent, kept as a marker in a folder this hook
-# owns. Any doubt lets the hand-back through.
 base=${XDG_STATE_HOME:-}
 case $base in /*) ;; *) base=${HOME:-}/.local/state ;; esac
 case $base in /*) ;; *) exit 0 ;; esac
@@ -208,7 +153,6 @@ dir=$base/knackpack/reply-check
 if [ ! -d "$dir" ]; then mkdir -p "$dir" 2>/dev/null || exit 0; fi
 [ -d "$dir" ] && [ ! -L "$dir" ] && owned_by_me "$dir" || exit 0
 chmod 700 "$dir" 2>/dev/null || exit 0
-# Markers of agents left untouched for 30 days.
 find "$dir" -type f -mtime +30 -exec rm -f {} + 2>/dev/null
 m=$dir/$id
 [ ! -e "$m" ] && [ ! -L "$m" ] || exit 0

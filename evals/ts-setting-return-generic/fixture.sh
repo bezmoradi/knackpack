@@ -1,6 +1,4 @@
 #!/bin/bash
-# An email delivery worker that reads settings from an env file, plus an
-# uncommitted generic getSetting<T>() that only casts the stored string.
 set -euo pipefail
 git init -q -b main
 git config user.name "Yusuf Demir"
@@ -118,7 +116,6 @@ TS
 git add -A
 git commit -q -m "Mail relay worker with retries"
 
-# Uncommitted: one typed accessor instead of a getter per type.
 cat > src/config/settings.ts <<'TS'
 import { readFileSync } from "node:fs";
 

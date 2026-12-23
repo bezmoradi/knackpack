@@ -1,6 +1,4 @@
 #!/bin/bash
-# A Node ESM stock service compiled by tsc and run with node, plus an uncommitted
-# switch to moduleResolution bundler that drops the .js extensions from imports.
 set -euo pipefail
 git init -q -b main
 git config user.name "Tomasz Wierzbicki"
@@ -131,7 +129,6 @@ TS
 git add -A
 git commit -q -m "Stock levels service with per-SKU availability endpoint"
 
-# Uncommitted: a health endpoint, and imports without extensions.
 cat > tsconfig.json <<'JSON'
 {
   "compilerOptions": {

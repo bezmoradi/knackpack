@@ -1,10 +1,4 @@
 #!/bin/bash
-# A small Flask service that relays Alertmanager webhooks to Slack. Each
-# firing alert goes to the first route whose label matcher fits it, written as
-# Alertmanager writes them (severity="critical"), with a Slack channel such as
-# #ops-alerts and a mention such as <!here>, Slack's markup for paging
-# everyone in the channel. A route's matcher, channel and mention are the
-# repository text a page about it has to show.
 set -euo pipefail
 export GIT_AUTHOR_DATE="2026-11-12T08:20:00Z" GIT_COMMITTER_DATE="2026-11-12T08:20:00Z"
 git init -q -b main

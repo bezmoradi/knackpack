@@ -1,48 +1,4 @@
 #!/bin/sh
-# Reports how consistent knackpack's output was across the repeated runs of
-# an eval, and what changed between two versions:
-#
-#   sh evals/consistency.sh [--cases <folder>] <result> [<candidate result>]
-#
-# Each result is the folder `claude plugin eval` wrote under evals/results/,
-# or its aggregate-result.json, or the file `--json` wrote; run it with
-# `--runs 3` or more, since one run shows no consistency at all. With two
-# results, the first is the base, such as origin/main's version, and the
-# second the candidate.
-#
-# It's an analysis tool for eval results, not a pre-publish check, and it
-# never runs a model. For each case it prints, for the run with the plugin
-# (the `with` arm; a run without the plugin says nothing about knackpack's
-# consistency):
-#
-#   - pass^N: whether every one of the N runs passed every grader, the
-#     with-only ones included, and which graders failed in which runs. The
-#     runner's own pass threshold isn't used, so a run that missed one grader
-#     counts as failed here.
-#   - for a reviewer's runs, the knackpack-verdict/1 word of each, and whether
-#     it was the same in all of them;
-#   - each finding the reviewer reported, keyed by its path:line and severity
-#     from the reply's knackpack-finding/1 lines, split into those in every
-#     run and those in only some. A reply with no finding lines, as one a
-#     reviewer without a shell writes by hand may be, is read from its
-#     findings table instead, and the report says so.
-#
-# Then, with two results, the cases that flipped between pass^N and not, or
-# whose verdict word changed. Last come severe violations: every failed
-# grader, or run that ended in an error, in a case whose prompt.md tags it
-# `severe`, such as an edit by a report-only agent. They're listed one by one
-# and left out of the summary counts, so a harm is never averaged away.
-#
-# The verdict and findings come from each run's trace, at the tracePath the
-# result names, which the runner deletes unless it ran with --keep-temp. In a
-# trace, a reviewer's own reply is the last text block of its Agent call's
-# tool_use_result.content (the adjudicator's only when no other reviewer
-# replied); a reviewer that ran in the background is read from its completion
-# notice, and a run with neither from the session's final reply. The aggregate result doesn't hold a case's tags, so they're read from
-# <folder>/<case>/prompt.md, by default the folder this script is in.
-#
-# It needs jq. It exits 0 after printing the report, 1 when a result can't be
-# read, and 2 on a usage error.
 
 export LC_ALL=C
 unset CDPATH
@@ -78,8 +34,7 @@ tmp=$(mktemp -d "${TMPDIR:-/tmp}/knackpack-consistency.XXXXXX") || die "couldn't
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 
-# The result file for a folder or a file argument.
-result_file() { # <path>
+result_file() {
 	if [ -d "$1" ]; then
 		[ -f "$1/aggregate-result.json" ] || die "$1 has no aggregate-result.json; give the folder claude plugin eval wrote under evals/results/, or that file"
 		printf '%s\n' "$1/aggregate-result.json"
@@ -90,11 +45,6 @@ result_file() { # <path>
 	fi
 }
 
-# The reviewer's reply in one trace, as one line of JSON:
-# {"read": true, "source": ..., "verdict": "pass"|"block"|null,
-#  "findingsFrom": "lines"|"table"|null, "findings": [{"key", "severity"}]}.
-# A finding's key is path:line, or the path, or for a finding with no path
-# its title; the severity is matched separately.
 reply_prog='
 def agent_text($adjudicator):
 	select(.type == "user") | .tool_use_result? | objects
@@ -153,8 +103,7 @@ def has_verdict: test("knackpack-verdict/1: (pass|block)");
    findings: (if $r.source == "adjudicator reply" then null else $f.list end)}
 '
 
-# One result's cases, runs and replies, as one JSON document in $tmp/<label>.json.
-analyze() { # <label> <path>
+analyze() {
 	label=$1
 	file=$(result_file "$2") || exit 1
 	jq -e 'type == "object" and (.cases | type) == "array"' "$file" >/dev/null 2>&1 ||
@@ -181,7 +130,6 @@ analyze() { # <label> <path>
 	for name in $(jq -r '.cases[].name' "$file" | sort -u); do
 		p="$cases_dir/$name/prompt.md"
 		tags=
-		# Only the frontmatter, the lines between the first two ---.
 		[ -f "$p" ] && tags=$(sed -n '1{/^---$/!q;};2,/^---$/{s/^tags:[[:space:]]*\[\(.*\)\][[:space:]]*$/\1/p;}' "$p")
 		jq -c -n --arg c "$name" --arg t "$tags" --argjson known "$([ -f "$p" ] && echo true || echo false)" \
 			'{case: $c, known: $known, tags: ($t | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != "")))}' >>"$tmp/$label.tags"

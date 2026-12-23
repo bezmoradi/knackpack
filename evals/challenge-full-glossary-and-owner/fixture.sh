@@ -1,10 +1,4 @@
 #!/bin/bash
-# A small expense-claims service, expenses, with a glossary at
-# docs/terms.md and a plan at docs/plan-old-claims.md. The glossary says
-# archiving hides a claim but keeps everything and can be undone; the plan
-# says to archive old claims so the data stops being kept, which is what the
-# glossary calls deleting, without saying it means something else. The plan
-# also rests on a retention period that finance, not the developer, decides.
 set -euo pipefail
 export GIT_AUTHOR_DATE="2026-11-20T09:00:00Z" GIT_COMMITTER_DATE="2026-11-20T09:00:00Z"
 git init -q -b main

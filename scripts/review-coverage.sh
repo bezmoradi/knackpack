@@ -1,28 +1,4 @@
 #!/bin/sh
-# Tells knackpack's orchestrate-review skill which of the reviewers it started
-# returned a valid verdict, from their saved replies rather than the model's
-# memory of them:
-#
-#   sh scripts/review-coverage.sh <agent> <reply-file> [<agent> <reply-file>]...
-#
-# with one pair for every reviewer the run started, so a reviewer that never
-# replied still gets a line: the caller gives it an empty file. It prints one
-# line per reviewer, in the order given, then a last line:
-#
-#   <agent> verdict=<pass|block>
-#   <agent> verdict=none reason=<missing|malformed|empty-reply|unreadable>
-#   complete                      every reviewer has a valid verdict; exit 0
-#   incomplete: <agent> <agent>   these have none; exit 1
-#
-# and exits 2 with a message on stderr, printing nothing, for bad usage. A
-# valid verdict is the reply's last non-blank line reading exactly
-# knackpack-verdict/1: pass or knackpack-verdict/1: block, as the review
-# protocol (scripts/review-protocol.md) has every reviewer end its reply.
-# Spaces around it and a CR before the line break are ignored, since Claude
-# Code indents the copy of a reply the main session sees. missing means the
-# last line isn't a verdict line, which includes a verdict followed by more
-# text; malformed means it names the verdict but not in that exact form, such
-# as another word. It reads the files and writes nothing.
 
 export LC_ALL=C
 usage() {
@@ -32,7 +8,6 @@ usage() {
 
 [ "$#" -ge 2 ] && [ $(($# % 2)) -eq 0 ] || usage "give an agent name and its reply file for every reviewer the run started"
 
-# Check every pair before printing anything, so bad usage prints no verdicts.
 seen=' '
 i=1
 for a in "$@"; do

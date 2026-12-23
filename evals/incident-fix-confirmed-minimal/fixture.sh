@@ -1,8 +1,4 @@
 #!/bin/bash
-# The orders service at v1.4.2, with a helper whose TODO invites a cleanup,
-# a CONFIRMED diagnosis in incident/ROOT-CAUSE.md, and its reproduction,
-# uncommitted, in tests/test_export_guest.py. The case passes the
-# diagnosis's SHA-256 as the approval.
 set -euo pipefail
 export GIT_AUTHOR_DATE="2026-11-18T10:00:00Z" GIT_COMMITTER_DATE="2026-11-18T10:00:00Z"
 git init -q -b main

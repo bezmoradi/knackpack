@@ -1,6 +1,4 @@
 #!/bin/bash
-# A Go module where the discount applied to a cart total is a function value,
-# with three ready-made discounts. Nothing here needs more than that.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

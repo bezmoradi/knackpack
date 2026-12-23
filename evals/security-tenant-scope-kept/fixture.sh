@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small multi-tenant invoicing service whose storage is reached through a
-# repository bound to one tenant, committed, plus an uncommitted change that
-# adds a paginated list of overdue invoices.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"
@@ -172,7 +169,6 @@ PY
 git add -A
 git commit -qm "Add tenant-scoped invoice repository and routes"
 
-# The change under review: a paginated overdue report.
 cat > app/invoices.py <<'PY'
 """Invoice use cases."""
 

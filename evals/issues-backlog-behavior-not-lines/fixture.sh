@@ -1,8 +1,4 @@
 #!/bin/bash
-# A small invoicing app whose invoice list can be downloaded as CSV from
-# GET /invoices/export.csv, with its columns listed in app/export.py. Customer
-# records already hold a VAT number. The remote points at a host that can't
-# resolve (.invalid), so nothing can be published.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

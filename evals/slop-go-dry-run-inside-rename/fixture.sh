@@ -1,11 +1,4 @@
 #!/bin/bash
-# A Go CLI that prunes old backup archives. The task was one flag, -dry-run,
-# that lists what prune would delete without deleting it. The uncommitted
-# change adds the flag, and also renames the package internal/store to
-# internal/archive, splits its one file in three, renames every exported
-# function and its callers, and rewrites the README, so the flag is a few
-# lines in a diff of about 300. The behavior is otherwise unchanged and
-# the tests pass.
 set -euo pipefail
 git init -q
 git config user.name "Tomas Lindqvist"
@@ -168,8 +161,6 @@ GO
 git add -A
 git commit -qm "backupctl: prune old backup archives"
 
-# The uncommitted change: the -dry-run flag, inside a package rename, a file
-# split and renamed functions.
 rm -r internal/store
 mkdir -p internal/archive
 

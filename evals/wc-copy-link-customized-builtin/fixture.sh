@@ -1,6 +1,4 @@
 #!/bin/bash
-# A docs site that supports Safari, plus an uncommitted copy button written
-# as a customized built-in element.
 set -euo pipefail
 git init -q -b main
 git config user.name "Robin Ellis"

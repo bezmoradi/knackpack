@@ -1,6 +1,4 @@
 #!/bin/bash
-# A parcel shipping quote tool, plus an uncommitted rate calculator that leans
-# on inference for locals and internal helpers, as CONTRIBUTING.md allows.
 set -euo pipefail
 git init -q -b main
 git config user.name "Kofi Mensah"
@@ -84,7 +82,6 @@ TS
 git add -A
 git commit -q -m "Remote postcode lookup"
 
-# Uncommitted: price quotes.
 cat > src/types.ts <<'TS'
 export type ServiceLevel = "standard" | "express" | "overnight";
 

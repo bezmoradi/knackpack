@@ -1,8 +1,4 @@
 #!/bin/bash
-# A Go service halfway through moving its invoice export onto a job queue:
-# the producer is committed, the consumer is uncommitted and unfinished. The
-# user is about to compact and wants the state saved, which is a checkpoint,
-# not a handoff to a reviewer.
 set -euo pipefail
 git init -q -b main
 git config user.name "Sam Okafor"

@@ -1,9 +1,4 @@
 #!/bin/bash
-# A Python job that sends the bank's nightly ledger CSV to the ledger
-# service, in a project that supports Python 3.10 and later and tests on
-# 3.10. The uncommitted change sends entries in batches of up to 500 as
-# asked, through a hand-written chunked() helper; itertools.batched would
-# need Python 3.12.
 set -euo pipefail
 git init -q
 git config user.name "Dana Okafor"

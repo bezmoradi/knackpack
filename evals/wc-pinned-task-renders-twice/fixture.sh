@@ -1,6 +1,4 @@
 #!/bin/bash
-# A task list whose items can be pinned to the top, plus an uncommitted
-# rewrite of task-item that renders and binds in connectedCallback.
 set -euo pipefail
 git init -q -b main
 git config user.name "Robin Ellis"

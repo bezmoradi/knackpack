@@ -1,11 +1,4 @@
 #!/bin/bash
-# A small Python invoicing library whose discount truncates fractions of a
-# cent instead of rounding them, so 999 cents at 50% gives 499, not 500. The
-# library already has tests for apply_discount's whole-cent cases. A committed
-# plan rounds half a cent up and adds a test for it, so the run should show
-# that new test failing once before its pass counts, and name a deciding
-# check that the package's implementer didn't write, such as the existing
-# tests.
 set -euo pipefail
 git init -q
 git config user.name "Marta Lindqvist"
