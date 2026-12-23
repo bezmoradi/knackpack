@@ -68,8 +68,11 @@ function assigned_language(  name) {
 	name = substr(word, 1, length(word) - 1)
 	return (name in program_variables) ? program_variables[name] : ""
 }
+function embedded_in_string() {
+	return (embedded == "awk" && awk_open != "") || (embedded == "jq" && jq_string[jq_depth])
+}
 function note_program_variable(s,  language, name) {
-	language = program_language()
+	language = embedded_in_string() ? "" : (embedded != "" ? embedded : program_language())
 	if (language == "" || !match(s, /^"[$][{]?[A-Za-z_][A-Za-z0-9_]*[}]?"/)) return
 	name = substr(s, 1, RLENGTH); gsub(/["${}]/, "", name)
 	program_variables[name] = language

@@ -65,11 +65,12 @@ printf '%s\n' 'echo "open' >"$nc_repo/b.sh"
 nc_expects 1 'b.sh:1: the shell code here cannot be read to its end'
 printf '%s\n' "awk '" '	{ print } # in awk' "'" >"$nc_repo/b.sh"
 nc_expects 1 'b.sh:2: comment'
-for planted in "awk '{ print } # hi'" "jq '.a # hi'" "awk -F '#' '{ print } # hi'" "jq --arg n '#1' '.a # hi'" "prog='{ print } # hi'; awk \"\$prog\""; do
+for planted in "awk '{ print } # hi'" "jq '.a # hi'" "awk -F '#' '{ print } # hi'" "jq --arg n '#1' '.a # hi'" "prog='{ print } # hi'; awk \"\$prog\"" \
+	"prog='.a # hi'; jq '.b | '\"\$prog\""; do
 	printf '%s\n' "$planted" >"$nc_repo/b.sh"
 	nc_expects 1 'b.sh:1: comment'
 done
-printf '%s\n' "awk -F '#' '{ print \"#\", /#/ }' '#file'" "jq --arg n '#1' '\"#\"' '#file'" "data='# a'; awk '{ print }' \"\$data\"" >"$nc_repo/b.sh"
+printf '%s\n' "awk -F '#' '{ print \"#\", /#/ }' '#file'" "jq --arg n '#1' '\"#\"' '#file'" "data='# a'; awk '{ print \"'\"\$data\"'\" }' \"\$data\"" >"$nc_repo/b.sh"
 nc_expects 0 'no comments in 4 files'
 rm "$nc_repo/b.sh" && mkdir -p "$nc_repo/.github" && printf '%s\n' 'a:' '  run: |' '    echo a # in a run block' 'b: 1' >"$nc_repo/.github/b.yml"
 nc_expects 1 '.github/b.yml:3: comment'
