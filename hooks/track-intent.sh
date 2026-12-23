@@ -58,9 +58,6 @@
 # KNACKPACK_INTENT=off too, and KNACKPACK_TURN_CHECK=off, or
 # EVAL_KNACKPACK_TURN_CHECK=off in an eval, turns it off.
 
-# test -O isn't POSIX, but dash and bash both have it. Before the first
-# command, this directive covers the whole script.
-# shellcheck disable=SC3067
 umask 077
 # Exit 0 however the script ends, even when the shell itself stops it.
 trap 'exit 0' EXIT
@@ -70,6 +67,8 @@ case $mode in rules | state | prompt | tool | stop | manual) ;; *) exit 0 ;; esa
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" 2>/dev/null && pwd -P) || exit 0
 plugin_root=${here%/*}
 skill=$plugin_root/skills/track-intent/SKILL.md
+
+owned_by_me() { [ -n "$(find -H "$1" -prune -user "$(id -u)" 2>/dev/null)" ]; }
 
 # Prints the first value of a string field in the event. Claude Code puts the
 # event's own fields before the tool's input, so a field of the same name
@@ -302,7 +301,7 @@ case $base in /*) ;; *) base=${HOME:-}/.local/state ;; esac
 case $base in /*) ;; *) exit 0 ;; esac
 root=$base/knackpack/intent
 if [ ! -d "$root" ]; then mkdir -p "$root" 2>/dev/null || exit 0; fi
-[ -d "$root" ] && [ ! -L "$root" ] && [ -O "$root" ] || exit 0
+[ -d "$root" ] && [ ! -L "$root" ] && owned_by_me "$root" || exit 0
 chmod 700 "$root" 2>/dev/null || exit 0
 # Claude Code normalizes a tool's file path before a hook sees it, and the
 # paths below are compared as text, so collapse `//`, `.`, `..` and a trailing
@@ -313,7 +312,7 @@ root=$(CDPATH='' cd -- "$root" 2>/dev/null && pwd -L) || exit 0
 case $root in //*) root=/${root#"${root%%[!/]*}"} ;; esac
 # The normalized path can name another folder than the one checked above when
 # `..` follows a symbolic link, so check it too before writing anything.
-[ -d "$root" ] && [ ! -L "$root" ] && [ -O "$root" ] || exit 0
+[ -d "$root" ] && [ ! -L "$root" ] && owned_by_me "$root" || exit 0
 chmod 700 "$root" 2>/dev/null || exit 0
 repo_dir=$root/$name-$hash
 glossary=$repo_dir/glossary.md
@@ -424,7 +423,7 @@ turn=$turns/$sid
 # one in between the check and the write.
 turn_ok() {
 	mkdir -p "$turns" 2>/dev/null
-	[ -d "$turns" ] && [ ! -L "$turns" ] && [ -O "$turns" ] || return 1
+	[ -d "$turns" ] && [ ! -L "$turns" ] && owned_by_me "$turns" || return 1
 	if [ -L "$turn" ] || { [ -e "$turn" ] && [ ! -f "$turn" ]; } ||
 		[ -n "$(find "$turn" -prune -links +1 2>/dev/null)" ]; then
 		rm -f "$turn" 2>/dev/null
@@ -995,7 +994,7 @@ state)
 		t=${t%"${t##*[!/]}"}
 		ckpt_file=
 		for f in ${pad:+"$pad/CHECKPOINT.md"} "$t/claude-$sid/CHECKPOINT.md" "/tmp/claude-$sid/CHECKPOINT.md"; do
-			[ -f "$f" ] && [ ! -L "$f" ] && [ -O "$f" ] && { ckpt_file=$f ckpt="
+			[ -f "$f" ] && [ ! -L "$f" ] && owned_by_me "$f" && { ckpt_file=$f ckpt="
 ## Checkpoint
 
 This session has a checkpoint: \`$f\`. Read it in full before you continue; where the summary covers work after the checkpoint, the summary is newer."; break; }

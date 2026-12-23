@@ -113,11 +113,11 @@ known=" $(cut -f1 "$tmp/table" | tr '\n' ' ') "
 reviewer_tags() { # every tag an agent maps to, apart from trigger, whose cases test descriptions
 	r=
 	for f in agents/*.md; do
-		# shellcheck disable=SC2046 # map prints words without glob characters
-		set -- $(map "$f")
-		[ "${1-}" = mapped ] || continue
-		shift
-		for t; do
+		read -r kind tags <<EOF
+$(map "$f")
+EOF
+		[ "$kind" = mapped ] || continue
+		for t in $tags; do
 			[ "$t" = trigger ] && continue
 			case " $r " in *" $t "*) ;; *) r="$r $t" ;; esac
 		done
@@ -134,11 +134,9 @@ case_tags() { # <case>: its tags that the eval table has rows for
 }
 resolve() { # <path>: prints <path> TAB <kind> TAB <tags>
 	p=$1
-	# shellcheck disable=SC2046 # map prints words without glob characters
-	set -- $(map "$p")
-	kind=$1
-	shift
-	tags=$*
+	read -r kind tags <<EOF
+$(map "$p")
+EOF
 	case $kind in
 	protocol) tags="$rtags consistency" ;;
 	fallback) tags="quick consistency $rtags" ;;
@@ -148,7 +146,6 @@ resolve() { # <path>: prints <path> TAB <kind> TAB <tags>
 		[ -n "$tags" ] || { kind=fallback tags="quick consistency $rtags"; }
 		;;
 	esac
-	# shellcheck disable=SC2086 # tags are words, joined by one space
 	printf '%s\t%s\t%s\n' "$p" "$kind" "$(echo $tags)"
 }
 

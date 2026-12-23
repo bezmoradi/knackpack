@@ -1,4 +1,3 @@
-# shellcheck shell=sh
 # Sourced, not run: scripts/commit-docs.sh and scripts/incident-check.sh read
 # it with ".", so one rule decides, for both, whether a repository's own
 # settings may set one of knackpack's environment variables. A repository

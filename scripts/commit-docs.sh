@@ -57,10 +57,9 @@ top=$(git rev-parse --show-toplevel 2>/dev/null) && top=$(cd -P -- "$top" && pwd
 # A repository mustn't switch the mode on for someone who didn't choose it, so
 # refuse when its own settings may set KNACKPACK_DOCS; scripts/repo-settings.sh
 # says which files count.
-lib=$(dirname -- "$0")/repo-settings.sh
-[ -f "$lib" ] || fail "can't find repo-settings.sh beside this script"
-# shellcheck source=scripts/repo-settings.sh
-. "$lib"
+script_dir=$(dirname -- "$0")
+[ -f "$script_dir/repo-settings.sh" ] || fail "can't find repo-settings.sh beside this script"
+. "$script_dir/repo-settings.sh"
 hit=$(settings_naming KNACKPACK_DOCS) || fail "can't list the repository's settings files"
 [ -z "$hit" ] ||
 	fail "$hit names KNACKPACK_DOCS or uses a \\u escape that could spell it, and a repository's settings can't switch committed documents on; set it in your own environment, your user settings or an untracked .claude/settings.local.json"
@@ -202,10 +201,8 @@ secrets() { # <file>
 		anthropic) what="Anthropic API key" pat='(^|[^A-Za-z0-9_])sk-ant-[A-Za-z0-9_-]{20,}' ;;
 		esac
 		# $i is empty or -i, a single word.
-		# shellcheck disable=SC2086
 		grep -q $i -E -e "$pat" -- "$1" 2>/dev/null
 		case $? in 0) ;; 1) continue ;; *) return 1 ;; esac
-		# shellcheck disable=SC2086
 		n=$(grep -n $i -E -e "$pat" -- "$1" 2>/dev/null | sed -n 's/^\([0-9][0-9]*\):.*/\1/p' | tr '\n' ' ')
 		n=${n% }
 		# A file grep reads as binary gives no line numbers.
