@@ -2,6 +2,10 @@
 
 Each knackpack release, newest first. Each one starts with a heading `## <version> (<date>)`, and an entry that breaks the public interface starts with **Breaking:** and says what users need to do. Installed copies of knackpack read this file at session start to tell their users what changed since their version, so keep its headings in that form. Entries before 0.37.0 are the titles of their release commits.
 
+## 0.44.4 (2026-12-23)
+
+- Nothing changes in the plugin. For maintainers: `docs/development.md` and the `Claude approval` check no longer explain how to take in a pull request from a fork. Both now point to `CONTRIBUTING.md`, which says the project accepts issues, not pull requests.
+
 ## 0.44.3 (2026-12-23)
 
 - The project accepts issues, not pull requests. The new `CONTRIBUTING.md`, linked from the README, says how to report a bug or suggest an idea or an improvement. ([#122](https://github.com/bezmoradi/knackpack/issues/122))
