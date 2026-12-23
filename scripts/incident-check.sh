@@ -78,10 +78,9 @@ else
 	unset approved
 fi
 if [ -n "${approved+x}" ]; then
-	lib=$(dirname -- "$0")/repo-settings.sh
-	[ -f "$lib" ] || refuse "can't find repo-settings.sh beside this script"
-	# shellcheck source=scripts/repo-settings.sh
-	. "$lib"
+	script_dir=$(dirname -- "$0")
+	[ -f "$script_dir/repo-settings.sh" ] || refuse "can't find repo-settings.sh beside this script"
+	. "$script_dir/repo-settings.sh"
 	for where in "${CLAUDE_PROJECT_DIR:-.}" "$d"; do
 		hit=$(cd -- "$where" 2>/dev/null && settings_naming KNACKPACK_INCIDENT_APPROVED_SHA256) ||
 			refuse "can't list the settings files of the repository that holds $where"

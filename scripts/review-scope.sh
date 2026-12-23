@@ -54,9 +54,6 @@
 # fetches, in FETCH_HEAD and remote-tracking refs; it fetches no tags. Every
 # network step is bounded: a minute for a fetch, 20 seconds for a lookup.
 
-# test -O isn't POSIX, but dash and bash both have it. Before the first
-# command, this directive covers the whole script.
-# shellcheck disable=SC3067
 export LC_ALL=C
 unset CDPATH
 umask 077
@@ -76,6 +73,10 @@ die() {
 	printf '%s%serror=%s\n' "$out" "$notes" "$(printf '%s' "$1" | tr '\n\r\t' '   ')"
 	exit 1
 }
+owned_by_me() {
+	case $1 in /*) set -- "$1" ;; *) set -- "./$1" ;; esac
+	[ -n "$(find -H "$1" -prune -user "$(id -u)" 2>/dev/null)" ]
+}
 hex() { printf '%s\n' "$1" | grep -Eqx '[0-9a-f]{40}|[0-9a-f]{64}'; }
 
 mode=before own=
@@ -94,7 +95,7 @@ dir=$1 want=${2-}
 [ "$mode" = after ] && [ -n "$want$own" ] && usage "--after takes only the scratch folder"
 case $want in -*) usage "a target can't start with -" ;; esac
 
-{ [ -d "$dir" ] && [ ! -L "$dir" ] && [ -O "$dir" ]; } || die "$dir isn't a folder of yours: make one with mktemp -d"
+{ [ -d "$dir" ] && [ ! -L "$dir" ] && owned_by_me "$dir"; } || die "$dir isn't a folder of yours: make one with mktemp -d"
 dir=$(cd -P -- "$dir" && pwd -P) || die "can't enter $dir"
 top=$(git rev-parse --show-toplevel 2>/dev/null) && top=$(cd -P -- "$top" && pwd -P) ||
 	die "this isn't inside a git repository's working tree, so there is nothing to diff"
@@ -247,7 +248,6 @@ if [ -n "$want" ] && is_pr; then
 	while :; do
 		j=$(net 20 gh pr view "$n" --json baseRefName,baseRefOid,headRefOid,url --jq '[.baseRefName, .baseRefOid, .headRefOid, .url] | join(" ")' 2>/dev/null) ||
 			die "gh couldn't read pull request $n (not signed in, no such pull request, or no network)"
-		# shellcheck disable=SC2086 # the four fields hold no spaces
 		set -- $j
 		[ "$#" = 4 ] && hex "$2" && hex "$3" || die "gh gave pull request $n's fields in a form this can't read: $j"
 		target=$1 boid=$2 hoid=$3
@@ -339,7 +339,6 @@ else
 		if [ -n "$slug" ] && command -v gh >/dev/null 2>&1; then
 			if f=$(net 20 gh api "repos/$slug" --jq 'if .fork then [.parent.full_name, .parent.default_branch, .parent.clone_url] | join(" ") else "" end' 2>/dev/null); then
 				if [ -n "$f" ]; then
-					# shellcheck disable=SC2086 # the three fields hold no spaces
 					set -- $f
 					tb=$2 tsrc=gh
 					tremote=$(remote_for "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')") || tremote=$3

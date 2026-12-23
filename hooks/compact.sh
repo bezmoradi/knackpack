@@ -41,11 +41,10 @@
 # EVAL_KNACKPACK_COMPACT and EVAL_KNACKPACK_COMPACT_GATE stand in for them
 # there.
 
-# test -O isn't POSIX, but dash and bash both have it. Before the first
-# command, this directive covers the whole script.
-# shellcheck disable=SC3067
 umask 077
 trap 'exit 0' EXIT
+
+owned_by_me() { [ -n "$(find -H "$1" -prune -user "$(id -u)" 2>/dev/null)" ]; }
 
 field() {
 	printf '%s\n' "$input" | awk -v k="$1" '
@@ -78,11 +77,11 @@ gate() {
 	case $base in /*) ;; *) return 0 ;; esac
 	dir=$base/knackpack/compact
 	if [ ! -d "$dir" ]; then mkdir -p "$dir" 2>/dev/null || return 0; fi
-	[ -d "$dir" ] && [ ! -L "$dir" ] && [ -O "$dir" ] || return 0
+	[ -d "$dir" ] && [ ! -L "$dir" ] && owned_by_me "$dir" || return 0
 	chmod 700 "$dir" 2>/dev/null || return 0
 	m=$dir/$sid
 	[ ! -L "$m" ] || return 0
-	[ ! -e "$m" ] || [ -O "$m" ] || return 0
+	[ ! -e "$m" ] || owned_by_me "$m" || return 0
 	# Markers of sessions left untouched for 30 days.
 	find "$dir" -type f -mtime +30 -exec rm -f {} + 2>/dev/null
 	[ "$(field trigger)" = manual ] || { printf '%s\n' "$m"; return 0; }
@@ -95,7 +94,7 @@ gate() {
 	t=${TMPDIR:-/tmp}
 	t=${t%"${t##*[!/]}"}
 	for f in ${pad:+"$pad/CHECKPOINT.md"} "$t/claude-$sid/CHECKPOINT.md" "/tmp/claude-$sid/CHECKPOINT.md"; do
-		[ -f "$f" ] && [ ! -L "$f" ] && [ -O "$f" ] || continue
+		[ -f "$f" ] && [ ! -L "$f" ] && owned_by_me "$f" || continue
 		if [ ! -e "$m" ] || [ -n "$(find "$f" -newer "$m" 2>/dev/null)" ]; then
 			printf '%s\n' "$m"
 			return 0

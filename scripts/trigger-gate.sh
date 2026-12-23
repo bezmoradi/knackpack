@@ -134,7 +134,6 @@ trap 'exit 2' INT TERM HUP
 # Reads one case's outcome for one component from claude plugin eval's
 # result: {"runs": [true, false, ...]}, true where the component started
 # (starts) or stayed quiet (quiet) as the case wants, or {"error": "..."}.
-# shellcheck disable=SC2016 # $-names here are jq's, not the shell's
 outcome_prog='
 def names_it($im): ($im // "") | test("(^|[^a-z0-9-])" + $n + "([^a-z0-9-]|$)");
 def any_agent($im): $tool == "Agent" and (($im // "") == "" or $im == "knackpack:");
@@ -160,6 +159,8 @@ def any_agent($im): $tool == "Agent" and (($im // "") == "" or $im == "knackpack
 spent() { # the dollars this gate run has spent so far
 	cat "$tmp"/*.cost 2>/dev/null | awk '{ s += $1 } END { printf "%.2f", s }'
 }
+
+owned_by_me() { [ -n "$(find -H "$1" -prune -user "$(id -u)" 2>/dev/null)" ]; }
 
 measure() { # <tree> <case> <kind> <tool> <name> <key> [<runs>]: run one case, keeping its outcome when it ran
 	dir=$1 c=$2 kind=$3 tool=$4 n=$5 k=$6 r=${7:-}
@@ -197,8 +198,7 @@ measure() { # <tree> <case> <kind> <tool> <name> <key> [<runs>]: run one case, k
 		[ "$d" != "$p" ] || continue
 		case $d in /tmp/e-* | /private/tmp/e-*) ;; *) continue ;; esac
 		case ${d#*/tmp/e-} in '' | */* | *..*) continue ;; esac
-		# shellcheck disable=SC3067 # test -O isn't POSIX, but dash and bash both have it
-		[ ! -d "$d" ] || [ -L "$d" ] || [ ! -O "$d" ] || { chmod -R u+rwx "$d" 2>/dev/null; rm -rf "$d" 2>/dev/null; }
+		[ ! -d "$d" ] || [ -L "$d" ] || ! owned_by_me "$d" || { chmod -R u+rwx "$d" 2>/dev/null; rm -rf "$d" 2>/dev/null; }
 	done <"$tmp/$k.traces"
 }
 

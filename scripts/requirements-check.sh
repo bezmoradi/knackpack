@@ -46,7 +46,6 @@ error() {
 # problem tied to a line is kept only when it's the first one reached; on a
 # heading line, the heading's own problem comes before the end of the body it
 # closes, the order the format lists them in.
-# shellcheck disable=SC2016 # the $ signs are awk's
 prog='
 function problem(n, why) {
 	if (!bad) { bad = 1; reason = "line " n ": " why }

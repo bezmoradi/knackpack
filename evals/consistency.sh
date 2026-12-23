@@ -95,7 +95,6 @@ result_file() { # <path>
 #  "findingsFrom": "lines"|"table"|null, "findings": [{"key", "severity"}]}.
 # A finding's key is path:line, or the path, or for a finding with no path
 # its title; the severity is matched separately.
-# shellcheck disable=SC2016 # $-names here are jq's, not the shell's
 reply_prog='
 def agent_text($adjudicator):
 	select(.type == "user") | .tool_use_result? | objects
@@ -208,7 +207,6 @@ analyze() { # <label> <path>
 analyze base "$1"
 [ $# -eq 2 ] && analyze candidate "$2"
 
-# shellcheck disable=SC2016 # $-names here are jq's, not the shell's
 report_prog='
 def count($xs; $v): [$xs[] | select(. == $v)] | length;
 def runs($ns): if ($ns | length) == 1 then "run \($ns[0])" else "runs " + ($ns | map(tostring) | join(", ")) end;

@@ -101,9 +101,9 @@ notes=$(printf '%s\n' "$log" | LC_ALL=C awk -v have="$installed" -v max="$max_no
 		printf "%s %d %d\n%s", latest, n, full, body
 	}')
 [ -n "$notes" ] || exit 0
-# shellcheck disable=SC2046 # the first line holds three words
-set -- $(printf '%s\n' "$notes" | head -n 1)
-latest=$1 count=$2 cut=$3
+read -r latest count cut <<EOF
+$notes
+EOF
 case $latest in *[!0-9.]*) exit 0 ;; esac
 # A changelog tag in the text would end the block it's quoted in early.
 body=$(printf '%s\n' "$notes" | sed -e '1d' -e 's#</*changelog>##g')

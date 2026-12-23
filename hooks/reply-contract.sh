@@ -37,11 +37,10 @@
 # only variables named EVAL_*, so EVAL_KNACKPACK_REPLY_CHECK stands in for it
 # there.
 
-# test -O isn't POSIX, but dash and bash both have it. Before the first
-# command, this directive covers the whole script.
-# shellcheck disable=SC3067
 umask 077
 trap 'exit 0' EXIT
+
+owned_by_me() { [ -n "$(find -H "$1" -prune -user "$(id -u)" 2>/dev/null)" ]; }
 
 setting=$(printf '%s' "${KNACKPACK_REPLY_CHECK:-${EVAL_KNACKPACK_REPLY_CHECK:-}}" | tr '[:upper:]' '[:lower:]')
 case $setting in off | 0 | false | no) exit 0 ;; esac
@@ -207,13 +206,13 @@ case $base in /*) ;; *) base=${HOME:-}/.local/state ;; esac
 case $base in /*) ;; *) exit 0 ;; esac
 dir=$base/knackpack/reply-check
 if [ ! -d "$dir" ]; then mkdir -p "$dir" 2>/dev/null || exit 0; fi
-[ -d "$dir" ] && [ ! -L "$dir" ] && [ -O "$dir" ] || exit 0
+[ -d "$dir" ] && [ ! -L "$dir" ] && owned_by_me "$dir" || exit 0
 chmod 700 "$dir" 2>/dev/null || exit 0
 # Markers of agents left untouched for 30 days.
 find "$dir" -type f -mtime +30 -exec rm -f {} + 2>/dev/null
 m=$dir/$id
 [ ! -e "$m" ] && [ ! -L "$m" ] || exit 0
 : >"$m" 2>/dev/null || exit 0
-[ -f "$m" ] && [ ! -L "$m" ] && [ -O "$m" ] || exit 0
+[ -f "$m" ] && [ ! -L "$m" ] && owned_by_me "$m" || exit 0
 printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "$reason"
 exit 0

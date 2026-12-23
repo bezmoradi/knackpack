@@ -1479,9 +1479,10 @@ if [ -z "$palette" ]; then
 elif [ -n "$bad" ]; then
 	fail "skills/visualize/SKILL.md's palette misses WCAG contrast: ${bad%; }"
 else
-	# shellcheck disable=SC2046 # the last line holds the numbers, one word each
-	set -- $(printf '%s\n' "$measured" | tail -n 1)
-	pass "visualize palette: $1 text colours at least 4.5:1 on $2 backgrounds (lowest $3:1, $5 $6 $7), --line at least $4:1"
+	read -r texts backgrounds text_low line_low text_low_pair <<EOF
+$(printf '%s\n' "$measured" | tail -n 1)
+EOF
+	pass "visualize palette: $texts text colours at least 4.5:1 on $backgrounds backgrounds (lowest $text_low:1, $text_low_pair), --line at least $line_low:1"
 fi
 
 # Text the hook relies on, as the skills write it. The skills that save files
@@ -1823,7 +1824,6 @@ for s in $shells; do
 		'CLAUDE_CODE_ENTRYPOINT=sdk-cli CLAUDE_CODE_SESSION_ATTENDED=0 EVAL_KNACKPACK_INTENT=on KNACKPACK_INTENT=off'; do
 		rm -rf "$tmp/quiet"
 		for m in rules state prompt tool stop; do
-			# shellcheck disable=SC2086 # $v holds the assignments
 			printf '%s' "$event" | env -u KNACKPACK_INTENT -u EVAL_KNACKPACK_INTENT -u CLAUDE_CODE_SESSION_ATTENDED -u CLAUDE_CODE_ENTRYPOINT $v \
 				XDG_STATE_HOME="$tmp/quiet" CLAUDE_PROJECT_DIR="$long/project" "$s" "$hook" "$m" >>"$tmp/quiet.out" 2>&1
 		done
@@ -1840,7 +1840,6 @@ for s in $shells; do
 	for v in 'CLAUDE_CODE_ENTRYPOINT=cli CLAUDE_CODE_SESSION_ATTENDED=0' 'CLAUDE_CODE_ENTRYPOINT=sdk-cli CLAUDE_CODE_SESSION_ATTENDED=1' \
 		'CLAUDE_CODE_ENTRYPOINT=sdk-cli CLAUDE_CODE_SESSION_ATTENDED=0 EVAL_KNACKPACK_INTENT=on'; do
 		rm -rf "$tmp/awake"
-		# shellcheck disable=SC2086 # $v holds the assignments
 		printf '%s' "$event" | env -u KNACKPACK_INTENT -u EVAL_KNACKPACK_INTENT -u CLAUDE_CODE_SESSION_ATTENDED -u CLAUDE_CODE_ENTRYPOINT $v \
 			XDG_STATE_HOME="$tmp/awake" CLAUDE_PROJECT_DIR="$long/project" "$s" "$hook" rules >"$tmp/awake.out" 2>&1
 		grep -q '^# Track intent' "$tmp/awake.out" || { fail "hook under $s with $v printed no rules"; hook_ok=0; }
@@ -2299,7 +2298,6 @@ tc_said() { # <what the case is>
 for s in $shells; do
 	rm -rf "$tmp/tc-state"
 	for v in CLAUDE_CODE_ENTRYPOINT=sdk-cli 'CLAUDE_CODE_ENTRYPOINT=cli CLAUDE_CODE_SESSION_ATTENDED=1 KNACKPACK_INTENT=off' EVAL_KNACKPACK_TURN_CHECK=on; do
-		# shellcheck disable=SC2086 # $v holds the assignments
 		tc_run "$s" "$(tc_event "$tmp/tc-go.jsonl")" $v
 		tc_said "with $v, after a turn that edited main.go and ran nothing"
 		case $said in
@@ -2328,7 +2326,6 @@ for s in $shells; do
 		[ -s "$tmp/out" ] && { fail "turn check under $s sends Claude back after a turn with $c: $(head -c 200 "$tmp/out")"; tc_ok=0; }
 	done
 	for v in KNACKPACK_TURN_CHECK=off KNACKPACK_TURN_CHECK=Off EVAL_KNACKPACK_TURN_CHECK=off 'EVAL_KNACKPACK_TURN_CHECK=on KNACKPACK_TURN_CHECK=no'; do
-		# shellcheck disable=SC2086 # $v holds the assignments
 		tc_run "$s" "$(tc_event "$tmp/tc-go.jsonl")" $v
 		[ -s "$tmp/out" ] && { fail "turn check under $s with $v still sends Claude back"; tc_ok=0; }
 	done
@@ -2368,17 +2365,14 @@ for s in $shells; do
 	"$s" -n hooks/challenge.sh 2>"$tmp/err" || { fail "challenge hook syntax under $s: $(cat "$tmp/err")"; challenge_ok=0; }
 	for v in CLAUDE_CODE_SESSION_ATTENDED=1 'CLAUDE_CODE_SESSION_ATTENDED=0 KNACKPACK_CHALLENGE=On' 'CLAUDE_CODE_SESSION_ATTENDED=0 EVAL_KNACKPACK_CHALLENGE=on' \
 		'CLAUDE_CODE_ENTRYPOINT=cli CLAUDE_CODE_SESSION_ATTENDED=0' 'CLAUDE_CODE_ENTRYPOINT=sdk-cli CLAUDE_CODE_SESSION_ATTENDED=1'; do
-		# shellcheck disable=SC2086 # $v holds one or two assignments
 		crun "$s" $v
 		grep -q '^# Challenge, don.t please' "$tmp/out" || { fail "challenge hook under $s with $v printed no rules"; challenge_ok=0; }
 	done
 	for v in CLAUDE_CODE_SESSION_ATTENDED=0 CLAUDE_CODE_ENTRYPOINT=sdk-cli 'CLAUDE_CODE_ENTRYPOINT=sdk-cli CLAUDE_CODE_SESSION_ATTENDED=0'; do
-		# shellcheck disable=SC2086 # $v holds one or two assignments
 		crun "$s" $v
 		[ ! -s "$tmp/out" ] || { fail "challenge hook under $s with $v printed something"; challenge_ok=0; }
 	done
 	for v in 'CLAUDE_CODE_SESSION_ATTENDED=1 KNACKPACK_CHALLENGE=off' 'CLAUDE_CODE_SESSION_ATTENDED=0 KNACKPACK_CHALLENGE=off'; do
-		# shellcheck disable=SC2086 # $v holds two assignments
 		crun "$s" $v
 		[ "$(wc -l <"$tmp/out" | tr -d ' ')" = 1 ] && grep -q "don't start the challenge-requirements skill on your own" "$tmp/out" ||
 			{ fail "challenge hook under $s with $v printed more or less than the line that keeps the skill from starting"; challenge_ok=0; }
@@ -2429,7 +2423,6 @@ here=$(pwd)
 for s in $shells; do
 	for v in 'CLAUDE_CODE_ENTRYPOINT=sdk-cli KNACKPACK_DOCS=repo' 'CLAUDE_CODE_SESSION_ATTENDED=1 KNACKPACK_CHALLENGE=off KNACKPACK_DOCS=repo' \
 		"CLAUDE_CODE_SESSION_ATTENDED=1 KNACKPACK_DOCS=repo CLAUDE_PLUGIN_ROOT=$here"; do
-		# shellcheck disable=SC2086 # $v holds several assignments
 		crun "$s" $v
 		script=$(sed -n 's/.*`sh "\([^"]*\/scripts\/commit-docs\.sh\)".*/\1/p' "$tmp/out" | head -n 1)
 		grep -q '^# Committed documents$' "$tmp/out" && [ -n "$script" ] && [ -f "$script" ] ||
@@ -2699,16 +2692,17 @@ bom=$(printf '\357\273\277') # a UTF-8 byte-order mark, dropped only from the st
 { printf '%s```\n' "$bom" && cat "$rq/ready.md"; } >"$rq/bomfence.md"
 : >"$tmp/rq-ref" && ln -s ready.md "$rq/link.md" && touch -t 200001010000 "$tmp/rq-ref" "$rq"/*.md && cksum "$rq"/*.md >"$tmp/rq-sums" ||
 	{ fail "couldn't write briefs to try scripts/requirements-check.sh with"; rq_ok=0; }
-rqc() { # <shell> <expected exit> <expected line, as a case pattern> <arguments>...
+rq_expected_line() { # <line> <expected line, or its start and a final *>
+	case $2 in *'*') case $1 in "${2%?}"*) return 0 ;; *) return 1 ;; esac ;; esac
+	[ "$1" = "$2" ]
+}
+rqc() { # <shell> <expected exit> <expected line, or its start and a final *> <arguments>...
 	rs=$1 rx=$2 ro=$3
 	shift 3
 	"$rs" scripts/requirements-check.sh "$@" >"$tmp/rq-out" 2>"$tmp/err"
 	rr=$?
 	out=$(cat "$tmp/rq-out")
-	# shellcheck disable=SC2254 # $ro is a pattern
-	case $out in
-	$ro) [ "$rr" = "$rx" ] && [ "$(wc -l <"$tmp/rq-out" | tr -d ' ')" = 1 ] && return ;;
-	esac
+	rq_expected_line "$out" "$ro" && [ "$rr" = "$rx" ] && [ "$(wc -l <"$tmp/rq-out" | tr -d ' ')" = 1 ] && return
 	fail "requirements-check.sh under $rs exited $rr, not $rx, given $*, or printed: $out $(cat "$tmp/err")"
 	rq_ok=0
 }
@@ -3284,7 +3278,6 @@ for s in $shells; do
 		'stop hi CLAUDE_CODE_SESSION_ATTENDED=0' 'stop hi CLAUDE_CODE_ENTRYPOINT=sdk-cli' \
 		'stop hi CLAUDE_CODE_ENTRYPOINT=sdk-cli CLAUDE_CODE_SESSION_ATTENDED=0' \
 		'stop hi CLAUDE_CODE_ENTRYPOINT=sdk-cli CLAUDE_CODE_SESSION_ATTENDED=0 EVAL_KNACKPACK_CONTEXT=on KNACKPACK_CONTEXT=off'; do
-		# shellcheck disable=SC2086 # $c holds the arguments
 		xrun "$s" $c
 		[ ! -s "$tmp/out" ] || { fail "context hook under $s printed something for: $c"; context_ok=0; }
 	done
@@ -3298,7 +3291,6 @@ for s in $shells; do
 	done
 	for v in 'CLAUDE_CODE_ENTRYPOINT=cli CLAUDE_CODE_SESSION_ATTENDED=0' 'CLAUDE_CODE_ENTRYPOINT=sdk-cli CLAUDE_CODE_SESSION_ATTENDED=1' \
 		'CLAUDE_CODE_ENTRYPOINT=sdk-cli CLAUDE_CODE_SESSION_ATTENDED=0 EVAL_KNACKPACK_CONTEXT=on'; do
-		# shellcheck disable=SC2086 # $v holds the assignments
 		xrun "$s" warn hi $v
 		grep -q '400,000' "$tmp/out" || { fail "context hook under $s with $v printed no warning at 400,000 tokens"; context_ok=0; }
 	done
@@ -3324,14 +3316,12 @@ for s in $shells; do
 	"$s" -n hooks/compact.sh 2>"$tmp/err" || { fail "compaction hook syntax under $s: $(cat "$tmp/err")"; compact_ok=0; }
 	for v in CLAUDE_CODE_SESSION_ATTENDED=1 'CLAUDE_CODE_ENTRYPOINT=sdk-cli CLAUDE_CODE_SESSION_ATTENDED=0' \
 		'CLAUDE_CODE_ENTRYPOINT=cli CLAUDE_CODE_SESSION_ATTENDED=0' KNACKPACK_COMPACT=on; do
-		# shellcheck disable=SC2086 # $v holds one or two assignments
 		prun "$s" $v
 		grep -q 'what you found out yourself' "$tmp/out" && grep -q 'how the developer asked the work to be done' "$tmp/out" &&
 			[ "$(head -c 1 "$tmp/out")" != '{' ] ||
 			{ fail "compaction hook under $s with $v printed no instructions as plain text"; compact_ok=0; }
 	done
 	for v in KNACKPACK_COMPACT=off KNACKPACK_COMPACT=Off EVAL_KNACKPACK_COMPACT=off 'CLAUDE_CODE_ENTRYPOINT=sdk-cli KNACKPACK_COMPACT=no'; do
-		# shellcheck disable=SC2086 # $v holds one or two assignments
 		prun "$s" $v
 		[ ! -s "$tmp/out" ] || { fail "compaction hook under $s with $v printed something"; compact_ok=0; }
 	done
@@ -3448,14 +3438,12 @@ for s in $shells; do
 		'new startup CLAUDE_CODE_SESSION_ATTENDED=0' 'new startup CLAUDE_CODE_ENTRYPOINT=sdk-cli' \
 		'new startup CLAUDE_CODE_ENTRYPOINT=sdk-cli CLAUDE_CODE_SESSION_ATTENDED=0 EVAL_KNACKPACK_UPDATE_CHECK=on KNACKPACK_UPDATE_CHECK=off' \
 		'new startup CLAUDE_CODE_SESSION_ATTENDED=1 CLAUDE_PLUGIN_ROOT=/nonexistent'; do
-		# shellcheck disable=SC2086 # $c holds the arguments
 		urun "$s" $c
 		[ ! -s "$tmp/out" ] || { fail "update hook under $s printed something for: $c"; update_ok=0; }
 	done
 	for c in 'new startup CLAUDE_CODE_SESSION_ATTENDED=1' 'new resume CLAUDE_CODE_ENTRYPOINT=cli CLAUDE_CODE_SESSION_ATTENDED=0' \
 		'new clear CLAUDE_CODE_ENTRYPOINT=sdk-cli CLAUDE_CODE_SESSION_ATTENDED=0 KNACKPACK_UPDATE_CHECK=On DISABLE_UPDATES=1' \
 		'new startup CLAUDE_CODE_ENTRYPOINT=sdk-cli EVAL_KNACKPACK_UPDATE_CHECK=on'; do
-		# shellcheck disable=SC2086 # $c holds the arguments
 		urun "$s" $c
 		if command -v jq >/dev/null 2>&1; then
 			jq -e '(.systemMessage | contains("0.99.0") and contains("0.97.0") and contains("claude plugin update knackpack@knackpack"))
