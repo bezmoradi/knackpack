@@ -93,13 +93,7 @@ Every pull request also gets a review from Claude. On each push, `.github/workfl
 
 The required checks are a review signal, not a security boundary, and an approval doesn't show that a change is safe. Each check runs code from the pull request itself: a `pull_request` run uses the pull request's own copy of the workflows, the `check` jobs run its own `scripts/check.sh`, and the Linux one also runs its `.github/linters/install.sh`. So a pull request that changes anything under `.github/` or `scripts/check.sh`, a fork's included, can make the required checks pass when they should fail. Count such a pull request as unreviewed, whatever its checks show, and read it yourself before you merge.
 
-Drafts aren't reviewed, and pull requests from forks can't be, because GitHub gives them no secrets, so their `Claude approval` fails unless they change the workflows. To merge a fork's change, read its commits, copy them to a branch in this repository and open a pull request from that branch, which Claude reviews, then close the original:
-
-```text
-git fetch origin pull/<number>/head:<branch>
-git push origin <branch>
-gh pr create --head <branch> --fill
-```
+Drafts aren't reviewed, and pull requests from forks can't be, because GitHub gives them no secrets, so their `Claude approval` fails unless they change the workflows. We close pull requests from outside the project without reviewing them, as [CONTRIBUTING.md](../CONTRIBUTING.md) says.
 
 After a review fails or times out, re-run all the workflow's jobs. Editing the description doesn't start a review either, so after you answer a blocker there, such as with a link the review asked for, re-run them too.
 
