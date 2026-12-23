@@ -30,10 +30,10 @@ fi
 [ -s "$tmp/files" ] || fail "found no files to check"
 
 LC_ALL=C awk '
-function report(what) { print file ":" line_no ": " what; bad++ }
+function report(what) { if (collecting) return; print file ":" line_no ": " what; bad++ }
 function comment() { if (line_no != last_comment) report("comment"); last_comment = line_no }
 
-function push(kind) { depth++; frame[depth] = kind; cases[depth] = 0; command_next[depth] = 1; command[depth] = "" }
+function push(kind) { depth++; frame[depth] = kind; cases[depth] = 0; command_next[depth] = 1; command[depth] = ""; redirected[depth] = 0 }
 function pop() { depth-- }
 function shell_start() {
 	depth = 0; push("code"); heredocs = 0; reading = 0; in_word = 0; word = ""; continued = 0; embedded = ""
@@ -42,19 +42,44 @@ function end_word(  k) {
 	if (!in_word) return
 	in_word = 0; embedded = ""
 	k = depth
-	if (!command_next[k]) { if (word == "in" && cases[k]) command_next[k] = 1 }
+	if (redirected[k]) redirected[k] = 0
+	else if (!command_next[k]) { if (word == "in" && cases[k]) command_next[k] = 1; else argument(k) }
 	else if (word == "case") { cases[k]++; command_next[k] = 0; command[k] = "" }
 	else if (word == "esac") { if (cases[k]) cases[k]-- }
 	else if (word ~ /^(then|do|else|elif|if|while|until|!|[{]|[}]|fi|done)$/) command_next[k] = 1
-	else if (word !~ /^[A-Za-z_][A-Za-z0-9_]*=/) { command[k] = word; command_next[k] = 0 }
+	else if (word !~ /^[A-Za-z_][A-Za-z0-9_]*=/) { command[k] = word; command_next[k] = 0; values_left[k] = 0; program_seen[k] = 0 }
 	word = ""
 }
-function start_embedded(rest,  n) {
-	if (in_word) return
-	n = index(rest, "\047")
-	if (n && substr(rest, n + 1, 1) !~ /["\\]/) return
-	if (command[depth] ~ /^[gm]?awk$/) { embedded = "awk"; awk_start() }
-	else if (command[depth] == "jq") { embedded = "jq"; jq_start() }
+function argument(k) {
+	if (values_left[k]) { values_left[k]--; return }
+	if (word ~ /^(-f|--file|--from-file)/) program_seen[k] = 1
+	else if (word ~ /^(-[FvL]|--assign|--field-separator|--indent)$/) values_left[k] = 1
+	else if (word ~ /^--(arg|argjson|slurpfile|rawfile)$/) values_left[k] = 2
+	else if (word !~ /^-/) program_seen[k] = 1
+}
+function program_language() {
+	if (in_word || command_next[depth] || redirected[depth] || values_left[depth] || program_seen[depth]) return ""
+	if (command[depth] ~ /^[gmn]?awk$/) return "awk"
+	return command[depth] == "jq" ? "jq" : ""
+}
+function assigned_language(  name) {
+	if (word !~ /^[A-Za-z_][A-Za-z0-9_]*=$/) return ""
+	if (!command_next[depth] && command[depth] !~ /^(export|local|readonly)$/) return ""
+	name = substr(word, 1, length(word) - 1)
+	return (name in program_variables) ? program_variables[name] : ""
+}
+function note_program_variable(s,  language, name) {
+	language = program_language()
+	if (language == "" || !match(s, /^"[$][{]?[A-Za-z_][A-Za-z0-9_]*[}]?"/)) return
+	name = substr(s, 1, RLENGTH); gsub(/["${}]/, "", name)
+	program_variables[name] = language
+}
+function start_embedded(  language) {
+	if (embedded != "") return
+	language = in_word ? assigned_language() : program_language()
+	if (language == "") return
+	embedded = language
+	if (language == "awk") awk_start(); else jq_start()
 }
 function scan_embedded(text) {
 	if (embedded == "awk") awk_line(text)
@@ -136,6 +161,7 @@ function shell_line(s,  c, two, kind, n, body, quoted) {
 			s = substr(s, 2); continue
 		}
 		if (c == "\"") {
+			if (kind == "code") note_program_variable(s)
 			if (kind == "code") { in_word = 1; word = word c }
 			push("double"); s = substr(s, 2); continue
 		}
@@ -147,17 +173,17 @@ function shell_line(s,  c, two, kind, n, body, quoted) {
 		if (c == "\047") {
 			s = substr(s, 2)
 			if (word ~ /[$]$/) push("ansi")
-			else { start_embedded(s); push("single") }
+			else { start_embedded(); push("single") }
 			in_word = 1; word = word c; continue
 		}
 		if (c == "#" && !in_word) { comment(); n = in_backtick ? index(s, "`") : 0; if (!n) break; s = substr(s, n); continue }
 		if (c ~ /[ \t\r]/) { end_word(); s = substr(s, 2); continue }
 		if (c == ";" || c == "&" || c == "|") { end_word(); command_next[depth] = 1; command[depth] = ""; s = substr(s, 2); continue }
 		if (c == "<" || c == ">") {
+			if (word ~ /^[0-9]+$/) { in_word = 0; word = "" }
 			end_word()
-			if (substr(s, 1, 3) == "<<<") s = substr(s, 4)
-			else if (two == "<<") s = heredoc_word(substr(s, 3))
-			else s = substr(s, 2)
+			if (two == "<<" && substr(s, 3, 1) != "<") { s = heredoc_word(substr(s, 3)); continue }
+			match(s, /^(<<<|>>|[<>]&|<>|>[|]|[<>])/); s = substr(s, RLENGTH + 1); redirected[depth] = 1
 			continue
 		}
 		if (c == "(") { end_word(); push("code"); s = substr(s, 2); continue }
@@ -298,9 +324,8 @@ function kind_of(path,  name) {
 	if (name ~ /[.]txt$/) return "text"
 	return ""
 }
-function scan(  type, line, status) {
-	type = kind_of(file); line_no = 0; last_comment = 0
-	if (type == "") { report("a file type this check does not know; teach scripts/no-comments.sh to read it"); return }
+function read_file(type,  line, status) {
+	line_no = 0; last_comment = 0
 	if (type == "shell") shell_start()
 	else if (type == "awk") awk_start()
 	else if (type == "yaml") yaml_start()
@@ -318,6 +343,13 @@ function scan(  type, line, status) {
 	close(file)
 	if (type == "shell") shell_end()
 	else if (type == "yaml") yaml_end()
+}
+function scan(  type) {
+	type = kind_of(file); line_no = 0
+	if (type == "") { report("a file type this check does not know; teach scripts/no-comments.sh to read it"); return }
+	split("", program_variables)
+	if (type == "shell" || type == "yaml") { collecting = 1; read_file(type); collecting = 0 }
+	read_file(type)
 }
 { file = $0; scan(); files++ }
 END {

@@ -48,7 +48,7 @@ The scripts carry no comments, so this page holds what their code can't show: wh
 - **`scripts/eval-table.awk`** is the one reader of the eval table and runs with `LC_ALL=C`. It prints `<tag>`, `<options>`, `<grants>` and `<row number>` separated by tabs, or a line starting with `!` for a row it can't read.
 - **`evals/trigger-gaps.txt`** lists the components that still lack a case where they should start or one where they shouldn't. It's empty, and may only shrink.
 - **`evals/consistency.sh`** takes one or two result folders, the base first, from runs with `--runs 3` or more and `--keep-temp`. It reads each reviewer's reply from the run's trace, and lists severe violations one by one instead of counting them, so a harm is never averaged away.
-- **`scripts/no-comments.sh`** reads shell, awk, YAML, JSON and plain text with a tokenizer for each. It also reads the shell in a workflow's `run: |` block, and a program of more than one line given in single quotes to `awk` or `jq`. A program kept in a variable, a heredoc's text and any other string are data to it.
+- **`scripts/no-comments.sh`** reads shell, awk, YAML, JSON and plain text with a tokenizer for each. It also reads the shell in a workflow's `run: |` block, and an awk or jq program in single quotes, whether it's given to `awk` or `jq` directly or through a variable the same file passes as the whole program, as in `awk "$prog"`. Other arguments, such as `-F '#'` or `--arg n '#1'`, are data. So are a heredoc's text, any other string, a program in double quotes, and one run through another command, such as `xargs awk`, so a comment there isn't reported.
 
 ## The checks (`scripts/check.sh`)
 
