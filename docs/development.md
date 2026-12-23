@@ -12,7 +12,7 @@ knackpack/
 ├── .github/
 │   ├── dependabot.yml     # weekly updates of the pinned actions and linters
 │   ├── linters/           # the linter versions CI installs, and markdownlint's rules
-│   ├── zizmor.yml         # turns off zizmor's audit that asks for comments
+│   ├── zizmor.yml         # turns off zizmor's two audits that ask for comments
 │   ├── rulesets/main.json # what main requires before a merge
 │   └── workflows/
 │       ├── check.yml              # runs scripts/check.sh on Linux and macOS

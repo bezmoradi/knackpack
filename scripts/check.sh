@@ -51,9 +51,9 @@ nc_expects() {
 here=$(pwd)
 mkdir "$nc_repo" && git -C "$nc_repo" init -q || { fail "couldn't make a repository to try scripts/no-comments.sh in"; nc_ok=0; }
 nc_expects 2 'found no files to check'
-printf '%s\n' '#!/bin/sh' "echo 'a # b' \"http://x # y\" a#b \$#" "cat <<'E'" '# text' E >"$nc_repo/a.sh"
+printf '%s\n' '#!/bin/sh' "echo 'a # b' \"x//y # y\" a#b \$#" "cat <<'E'" '# text' E >"$nc_repo/a.sh"
 printf '%s\n' 'a: "x # y"' 'b: |' '  # text' >"$nc_repo/a.yml"
-printf '{"a": "http://x"}\n' >"$nc_repo/a.json"
+printf '{"a": "x//y"}\n' >"$nc_repo/a.json"
 nc_expects 0 'no comments in 3 files'
 printf '%s\n' 'echo a' '# whole line' >"$nc_repo/b.sh"
 nc_expects 1 'b.sh:2: comment'

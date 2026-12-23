@@ -60,6 +60,7 @@ The scripts carry no comments, so this page holds what their code can't show: wh
 ## The workflows
 
 - **Tokens.** `Claude review` needs `pull-requests: write` to post its comments. `Claude approval` needs `pull-requests: read` for the label. `Claude` needs `pull-requests: read` and `issues: read` for what it was asked about, `id-token: write` to exchange the workflow's identity for the Claude app's token, and `actions: read` for CI results.
+- **`.github/zizmor.yml`** turns off `undocumented-permissions` and `ref-version-mismatch`, which demand a comment on each permission and on each pinned action.
 - **`Claude approval` always runs**, because GitHub counts a skipped required check as passing.
 - **`Claude`'s concurrency group is on the job**, so a comment without `@claude` never joins the group and can't cancel a waiting mention. It passes `--permission-mode acceptEdits` because from v1.0.273 the action starts sessions in auto mode, where a safety review can let a command run that no rule allows.
 - **CI installs the latest Claude Code** on purpose, since that's what users run. A release that changes what `claude plugin validate` prints can fail the checks until `scripts/check.sh` catches up.
