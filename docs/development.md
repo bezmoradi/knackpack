@@ -17,7 +17,7 @@ knackpack/
 │   └── workflows/
 │       ├── check.yml              # runs scripts/check.sh on Linux and macOS
 │       ├── claude-code-review.yml # Claude's review of each pull request, and its approval check
-│       └── claude.yml             # answers @claude in issues and pull requests
+│       └── claude.yml             # answers @claude in new issues and pull request reviews
 ├── agents/                # one Markdown file per agent
 ├── evals/                 # behavior evals for claude plugin eval
 ├── hooks/                 # hooks.json and the scripts for Track intent and the turn check, the challenge rules, the context warning, the compaction focus, the update notice and the reply check
@@ -103,7 +103,7 @@ gh pr create --head <branch> --fill
 
 After a review fails or times out, re-run all the workflow's jobs. Editing the description doesn't start a review either, so after you answer a blocker there, such as with a link the review asked for, re-run them too.
 
-Mentioning `@claude` in an issue or pull request runs `.github/workflows/claude.yml`, which answers there and can push a branch. Its prompt takes comments, reviews and review comments only from `bezmoradi`, the maintainer, through the action's `include_comments_by_actor` input, which also leaves out bots' comments, such as Claude's own earlier replies and the review workflow's comments. The input filters nothing else: the title and body of the issue or pull request reach Claude whoever wrote them, and on a pull request Claude works in its branch, so mention `@claude` only on an issue or pull request whose title, body and changes you trust.
+Mentioning `@claude` in a pull request review, in a review comment on a line of code, or in the title or body of an issue you open or assign runs `.github/workflows/claude.yml`, which answers there and can push a branch. An ordinary comment on an issue or pull request doesn't: GitHub runs that trigger with the repository's secrets for anyone who comments, and zizmor reports it whatever the workflow does. Its prompt takes comments, reviews and review comments only from `bezmoradi`, the maintainer, through the action's `include_comments_by_actor` input, which also leaves out bots' comments, such as Claude's own earlier replies and the review workflow's comments. The input filters nothing else: the title and body of the issue or pull request reach Claude whoever wrote them, and on a pull request Claude works in its branch, so mention `@claude` only on an issue or pull request whose title, body and changes you trust.
 
 Behavior evals in `evals/` run the plugin on small, realistic tasks with [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals), once with the plugin and once without it, and score each run. What each case checks, and what the runs so far showed, is in [`docs/evals.md`](evals.md).
 

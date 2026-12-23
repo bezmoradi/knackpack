@@ -5,7 +5,7 @@ Each knackpack release, newest first. Each one starts with a heading `## <versio
 ## 0.44.2 (2026-12-23)
 
 - Nothing changes in what the plugin does. The hooks, scripts, eval fixtures and workflows no longer carry comments; what they explained and the code can't show is in the new page `docs/script-notes.md`.
-- For maintainers: `scripts/no-comments.sh` fails on a comment, a lint suppression or a file type it can't read, in `scripts/check.sh` and in the pre-push hook, which runs it before the paid checks.
+- For maintainers: `scripts/no-comments.sh` fails on a comment, a lint suppression or a file type it can't read, in `scripts/check.sh` and in the pre-push hook, which runs it before the paid checks. In this repository, mentioning Claude in an ordinary issue or pull request comment no longer starts it; reviews, review comments and new or newly assigned issues still do.
 - No reply line, heading or file name changes.
 
 ## 0.44.1 (2026-12-23)
