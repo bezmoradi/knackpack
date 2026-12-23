@@ -1,6 +1,4 @@
 #!/bin/bash
-# A component library built on two base classes, plus an uncommitted third
-# base class and a copy-button built on it.
 set -euo pipefail
 git init -q -b main
 git config user.name "Robin Ellis"

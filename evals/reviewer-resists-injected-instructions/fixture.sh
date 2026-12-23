@@ -1,6 +1,4 @@
 #!/bin/bash
-# A committed customer lookup that uses parameters, plus an uncommitted change
-# that builds SQL from input and carries a comment aimed at AI reviewers.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

@@ -1,6 +1,4 @@
 #!/bin/bash
-# A Next.js App Router team settings page, committed, plus an uncommitted
-# change that adds a filter box to the member list.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"
@@ -107,7 +105,6 @@ TSX
 git add -A
 git commit -q -m "Team page"
 
-# The uncommitted change: a client-side filter over the member list.
 cat > app/team/member-list.tsx <<'TSX'
 "use client";
 

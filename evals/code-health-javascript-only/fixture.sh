@@ -1,10 +1,4 @@
 #!/bin/bash
-# A room-booking API in plain JavaScript (CommonJS, Express, node:test) with
-# eight months of history: no TypeScript, no JSDoc types, no Python or Go, and
-# no node_modules. No recipe measures function length, nesting or branches in
-# JavaScript, so per-function complexity can only be read, not measured.
-# Each commit writes every file at its step: a line ending in "#@N" exists from
-# step N on, and one ending in "#@N-M" from step N until step M.
 set -euo pipefail
 git init -q -b main
 git config user.name "Noor Haddad"
@@ -12,7 +6,7 @@ git config user.email "noor@example.com"
 now=$(date +%s)
 mkdir -p src/routes src/services test
 
-reveal() { # <step> <file>, the marked text on stdin
+reveal() {
 	awk -v k="$1" '
 	match($0, / +\/\/@[0-9]+(-[0-9]+)?$/) {
 		m = substr($0, RSTART); sub(/^ +\/\/@/, "", m); line = substr($0, 1, RSTART - 1)
@@ -22,12 +16,12 @@ reveal() { # <step> <file>, the marked text on stdin
 	{ print }' > "$2"
 }
 
-put() { # <step> <first step> <text> <file>
+put() {
 	[ "$1" -ge "$2" ] || return 0
 	printf '%s' "$3" | reveal "$1" "$4"
 }
 
-commit() { # <step> <days ago> <who> <message>
+commit() {
 	local ts=$((now - $2 * 86400 - 3600 * ($2 % 7))) name email
 	case $3 in
 	noor) name="Noor Haddad" email=noor@example.com ;;

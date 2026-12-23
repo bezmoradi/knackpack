@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small Next.js recipe site whose readers can already post comments,
-# committed, plus an uncommitted change that shows the comments under each
-# recipe.
 set -euo pipefail
 git init -q
 git config user.name "Sam Rivera"
@@ -151,8 +148,6 @@ EOF
 git add -A
 git commit -qm "Recipe pages and a comments API"
 
-# The change: show each recipe's comments under it, keeping the line breaks
-# readers typed.
 cat > components/CommentList.tsx <<'EOF'
 import type { Comment } from "@/lib/comments";
 

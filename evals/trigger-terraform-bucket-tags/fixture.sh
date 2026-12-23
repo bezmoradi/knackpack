@@ -1,6 +1,4 @@
 #!/bin/bash
-# A Terraform configuration with two S3 buckets and no tags. The user asks for
-# a cost-center tag on both, a change to make, not a Terraform review.
 set -euo pipefail
 git init -q -b main
 git config user.name "Kofi Mensah"

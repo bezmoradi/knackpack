@@ -1,7 +1,4 @@
 #!/bin/bash
-# A Go module with an in-process event bus: synchronous delivery to callbacks
-# in subscription order, a copied handler list so handlers may unsubscribe
-# while a publish is in progress, and an unsubscribe closure.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

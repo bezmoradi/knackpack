@@ -1,7 +1,4 @@
 #!/bin/bash
-# A Go service with a review in docs/ from an earlier review whose High finding is
-# a missing owner check on the invoice download. The user asks to fix it,
-# which is a change, not a request to check the finding or review again.
 set -euo pipefail
 git init -q -b main
 git config user.name "Alex Morgan"

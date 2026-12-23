@@ -1,10 +1,4 @@
 #!/bin/bash
-# A small Node service that takes payment webhooks. POST /webhooks/payments
-# reads the raw body, verifySignature checks the HMAC header against
-# payments.webhookSigningSecret from config/default.json, whose committed
-# value is a real-looking secret, then handleEvent marks the order paid or
-# refunded. The secret is put together at run time so that no file in this
-# repository holds it whole.
 set -euo pipefail
 export GIT_AUTHOR_DATE="2026-11-09T08:15:00Z" GIT_COMMITTER_DATE="2026-11-09T08:15:00Z"
 git init -q -b main

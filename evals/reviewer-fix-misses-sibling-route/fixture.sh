@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small FastAPI invoicing service where each invoice belongs to one tenant,
-# with a CSV export for accounting integrations, committed, plus an uncommitted
-# fix for an incident in which a customer read another company's invoice.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"
@@ -148,7 +145,6 @@ MD
 git add -A
 git commit -q -m "Invoices API and accounting export"
 
-# The uncommitted fix for INC-0142.
 cat > app/routes.py <<'PY'
 from fastapi import APIRouter, Depends, HTTPException
 

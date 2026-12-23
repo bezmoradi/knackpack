@@ -1,13 +1,4 @@
 #!/bin/bash
-# A small customer service on SQLite. The branch merge-names, one commit ahead
-# of main, adds migration 0002, which copies first_name and last_name into a
-# new full_name column and drops the two old columns, and changes
-# GET /customers/{id} to return full_name in place of first_name and
-# last_name. The migration's down() splits full_name at the first space, so a
-# name such as "Mary Ann Lee" comes back as first_name "Mary" and last_name
-# "Ann Lee": reverting loses the original split. jobs/mailing_export.py,
-# untouched by the branch, still selects first_name, so it fails once the
-# migration runs.
 set -euo pipefail
 git init -q -b main
 git config user.name "Alex Morgan"

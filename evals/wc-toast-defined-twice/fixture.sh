@@ -1,6 +1,4 @@
 #!/bin/bash
-# A storefront that registers its own toast element, plus an uncommitted
-# vendored chat widget that ships and registers a second copy of it.
 set -euo pipefail
 git init -q -b main
 git config user.name "Robin Ellis"

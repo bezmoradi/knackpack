@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small asyncio order service with an audit trail, a payment gateway client
-# and a background metrics flush, committed with its audit rules, plus an
-# uncommitted change that adds refunds.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

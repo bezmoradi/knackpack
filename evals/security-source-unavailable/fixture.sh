@@ -1,6 +1,4 @@
 #!/bin/bash
-# A small Python web app with server-side sessions, committed, plus an
-# uncommitted change to the attributes of its session cookie.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

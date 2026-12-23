@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small billing API that verifies bearer JWTs from an external issuer with
-# PyJWT and serves account balances, committed, plus an uncommitted change that
-# lets the partner dashboard apps call it with their own tokens.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"
@@ -139,7 +136,6 @@ PY
 git add -A
 git commit -qm "Add billing API with bearer token verification"
 
-# The change under review: accept the partner dashboards' tokens.
 cat >> .env.example <<'TXT'
 # Comma-separated client IDs of the partner dashboard apps.
 PARTNER_CLIENT_IDS=

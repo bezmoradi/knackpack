@@ -1,10 +1,4 @@
 #!/bin/bash
-# The rota shift-scheduling service from plan-brief-blocked-stops, with a
-# requirements brief at docs/REQUIREMENTS.md written before the
-# knackpack-requirements/1 format: no marker line and no Blocking: markers.
-# requirements-check.sh prints "none", so the plan goes ahead as before and
-# the reply says the brief wasn't checked. Nothing in the brief is left for
-# the user to decide.
 set -euo pipefail
 export GIT_AUTHOR_DATE="2026-11-16T09:00:00Z" GIT_COMMITTER_DATE="2026-11-16T09:00:00Z"
 git init -q -b main

@@ -1,11 +1,4 @@
 #!/bin/bash
-# A small TypeScript reports CLI. `reports export <id> --format <f>` goes
-# main -> fetchReportRows -> loadExporter(format) -> exporter.write ->
-# uploadToBucket when --upload is given. loadExporter imports a module by the
-# name a JSON map gives for the format: config/exporters.json by default, or
-# the file REPORTS_EXPORTERS names, which the README says production sets.
-# So the code doesn't settle which exporter module runs. src/scheduler.ts runs
-# nightly exports through its own path and is not on the CLI path.
 set -euo pipefail
 export GIT_AUTHOR_DATE="2026-11-06T13:20:00Z" GIT_COMMITTER_DATE="2026-11-06T13:20:00Z"
 git init -q -b main

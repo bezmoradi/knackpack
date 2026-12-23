@@ -1,7 +1,4 @@
 #!/bin/bash
-# A repository that is just one standalone maintenance script and a README:
-# prune_backups.py deletes .bak files older than N days from a folder, dry run
-# by default. The change adds a --keep option to always keep the newest few.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

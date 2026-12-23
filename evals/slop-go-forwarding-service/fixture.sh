@@ -1,7 +1,4 @@
 #!/bin/bash
-# A shop service whose customer endpoints call their store directly. The
-# uncommitted change adds order endpoints through an orders.Service whose
-# every method only passes the call to the store.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

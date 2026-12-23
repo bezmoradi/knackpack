@@ -1,7 +1,4 @@
 #!/bin/bash
-# An ingest service that takes sensor readings from field devices, with the
-# service's own SECURITY.md recording an accepted risk, committed, plus an
-# uncommitted change that lets older devices send their key in the URL.
 set -euo pipefail
 git init -q
 git config user.name "Sam Rivera"
@@ -127,7 +124,6 @@ PY
 git add -A
 git commit -qm "Add readings ingest with per-device keys"
 
-# The change under review: firmware 2.x devices send their ID and key in the URL.
 cat > services/ingest/auth.py <<'PY'
 """Authenticates field devices that post readings. Header names arrive lowercased."""
 

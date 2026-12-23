@@ -1,6 +1,4 @@
 #!/bin/bash
-# A small Node service that lints with typescript-eslint's type-aware rules,
-# and an uncommitted bump of typescript from 5.9 to 7.0 with nothing else.
 set -euo pipefail
 git init -q -b main
 git config user.name "Ines Carvalho"
@@ -150,7 +148,6 @@ MD
 git add -A
 git commit -q -m "Rota service with type-aware lint in CI"
 
-# The uncommitted change: TypeScript 5.9 to 7.0, nothing else.
 sed -i.bak 's/"typescript": "~5.9.3"/"typescript": "^7.0.2"/' package.json && rm package.json.bak
 cat >> README.md <<'MD'
 

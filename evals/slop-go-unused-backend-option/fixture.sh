@@ -1,7 +1,4 @@
 #!/bin/bash
-# A catalog service that re-reads its product file on every lookup. The
-# uncommitted change adds the one-minute in-memory cache the task asked for,
-# plus a "redis" backend option that nothing selects and nothing implements.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

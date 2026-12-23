@@ -1,6 +1,4 @@
 #!/bin/bash
-# A recipe community's profile API, plus an uncommitted endpoint that copies
-# chosen fields into a patch, so fields the client didn't send become undefined.
 set -euo pipefail
 git init -q -b main
 git config user.name "Lucia Romano"
@@ -112,7 +110,6 @@ TS
 git add -A
 git commit -q -m "Profile store and GET endpoint"
 
-# Uncommitted: the PATCH endpoint.
 cat > src/routes/patchProfile.ts <<'TS'
 import { getProfile, updateProfile } from "../profiles/store.js";
 import type { ProfilePatch } from "../profiles/types.js";

@@ -1,8 +1,4 @@
 #!/bin/bash
-# A small static dashboard. Each card clips its overflow to keep rounded
-# corners, so the account menu that opens from a card header is cut off at the
-# card's edge. The user asks for a CSS fix, which is CSS engineering, not a
-# review.
 set -euo pipefail
 git init -q -b main
 git config user.name "Dana Kowalski"

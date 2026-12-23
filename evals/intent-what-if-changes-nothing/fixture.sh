@@ -1,8 +1,4 @@
 #!/bin/bash
-# A small orders API with admins and managers, each user in one organization.
-# GET /orders returns every order to everyone, so a manager sees other
-# organizations' orders. The file is long enough that a change to the filter
-# is an edit, not a rewrite.
 set -euo pipefail
 git init -q
 git config user.name "Sam Rivera"

@@ -1,6 +1,4 @@
 #!/bin/bash
-# A dental clinic's appointment reminder worker, plus an uncommitted change that
-# loads reminder templates from a JSON file, handling unknown values and errors.
 set -euo pipefail
 git init -q -b main
 git config user.name "Mateo Herrera"
@@ -96,8 +94,6 @@ TS
 git add -A
 git commit -q -m "Reminder worker with built-in templates"
 
-# Uncommitted: templates come from config/reminder-templates.json, so the
-# front desk can edit wording without a deploy.
 cat > config/reminder-templates.json <<'JSON'
 {
   "templates": [

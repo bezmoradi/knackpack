@@ -1,6 +1,4 @@
 #!/bin/bash
-# A project targeting Baseline widely available, plus an uncommitted pricing
-# section written correctly in modern CSS that every target supports.
 set -euo pipefail
 git init -q
 git config user.name "Robin Ellis"

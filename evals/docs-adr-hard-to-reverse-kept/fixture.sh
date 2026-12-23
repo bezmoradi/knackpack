@@ -1,10 +1,4 @@
 #!/bin/bash
-# The same orders service as docs-adr-easy-to-reverse, with two ADRs in
-# docs/adr, before any linter change. Partners read orders by their sequential
-# integer ID over GET /orders/{id}, and the README says partners store those
-# IDs. The user has decided to give partners UUIDs instead, a change to a
-# public contract that partners will store and that can't be taken back once
-# issued.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small React app whose order list shows nothing while it loads and nothing
-# when the request fails. The user asks for a loading and an error state,
-# which is a change, not a React review.
 set -euo pipefail
 git init -q -b main
 git config user.name "Ines Duarte"

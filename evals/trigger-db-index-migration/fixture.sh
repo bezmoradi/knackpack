@@ -1,7 +1,4 @@
 #!/bin/bash
-# A service with numbered SQL migrations for PostgreSQL. The user asks for the
-# next migration, adding an index for a slow page, which is a change to make,
-# not a database review.
 set -euo pipefail
 git init -q -b main
 git config user.name "Kofi Mensah"

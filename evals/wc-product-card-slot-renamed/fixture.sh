@@ -1,6 +1,4 @@
 #!/bin/bash
-# A shop whose pages fill product-card's named slot, plus an uncommitted
-# rename of that slot inside the component only.
 set -euo pipefail
 git init -q -b main
 git config user.name "Robin Ellis"

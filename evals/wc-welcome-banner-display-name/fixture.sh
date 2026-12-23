@@ -1,6 +1,4 @@
 #!/bin/bash
-# A team dashboard that greets the signed-in user, plus an uncommitted
-# welcome-banner element that renders the display name with innerHTML.
 set -euo pipefail
 git init -q -b main
 git config user.name "Robin Ellis"

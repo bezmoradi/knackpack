@@ -1,6 +1,4 @@
 #!/bin/bash
-# A Vite + React single-page app for a support desk, committed, plus an
-# uncommitted change that adds search-as-you-type over customers.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"
@@ -84,7 +82,6 @@ TSX
 git add -A
 git commit -q -m "Support desk shell"
 
-# The uncommitted change: search as you type, debounced.
 cat > src/CustomerSearch.tsx <<'TSX'
 import { useEffect, useState } from "react";
 import { searchCustomers, type Customer } from "./api";

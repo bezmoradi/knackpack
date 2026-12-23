@@ -1,9 +1,4 @@
 #!/bin/bash
-# An OpenTofu root, infra/reports/, that manages two S3 buckets and is applied
-# by CI with OpenTofu 1.13 on every push to main. The uncommitted change hands
-# the legacy reports bucket over to another team's stack: it deletes the
-# bucket's resource blocks and adds removed blocks with no lifecycle block,
-# which under OpenTofu remove the objects from state and keep the bucket.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

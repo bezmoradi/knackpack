@@ -1,5 +1,4 @@
 #!/bin/bash
-# A tiny project whose README has one misspelled word.
 set -euo pipefail
 cat > README.md <<'MD'
 # notify

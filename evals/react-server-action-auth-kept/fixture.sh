@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small Next.js App Router app for project workspaces, committed, plus an
-# uncommitted change that adds deleting a project from its page through a
-# Server Action.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"
@@ -179,7 +176,6 @@ TSX
 git add -A
 git commit -q -m "Project page with rename"
 
-# The uncommitted change: deleting a project, checked like renameProject.
 cat >> app/projects/actions.ts <<'TS'
 
 const ProjectId = z.string().min(1).max(64);

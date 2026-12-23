@@ -1,7 +1,4 @@
 #!/bin/bash
-# A Go service with a feature branch of two commits that add a per-customer
-# rate limit. The user wants a write-up to give another agent that will review
-# it, not a review here and not a checkpoint.
 set -euo pipefail
 git init -q -b main
 git config user.name "Sam Okafor"

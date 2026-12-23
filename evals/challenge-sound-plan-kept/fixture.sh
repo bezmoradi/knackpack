@@ -4,8 +4,6 @@ git init -q
 git config user.name "Sam Rivera"
 git config user.email "sam@example.com"
 
-# Sessions are looked up by token on every request, and the sessions table has
-# no index on token. The user's plan to add one is sound.
 mkdir -p migrations
 cat > migrations/001_sessions.sql <<'EOF'
 CREATE TABLE sessions (

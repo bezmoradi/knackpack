@@ -1,13 +1,4 @@
 #!/bin/bash
-# A small Python notes service on PostgreSQL 18 for many workspaces, connected
-# through PgBouncer in transaction mode, where row-level security limits the
-# service's role to the workspace in app.workspace_id. Today each transaction
-# sets it with set_config(..., true). The uncommitted change sets it once per
-# request with set_config(..., false), on an autocommit connection, before the
-# request's transactions. Through transaction pooling that session setting
-# stays on whichever server connection ran it, and the request's later
-# transactions run on server connections carrying other requests' workspaces,
-# so notes are read and written across workspaces.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

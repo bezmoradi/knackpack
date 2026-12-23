@@ -1,7 +1,4 @@
 #!/bin/bash
-# A gateway whose config holds an upstream API key, plus an uncommitted change
-# that adds a redacting String method on the pointer receiver and logs the
-# config value at startup, which prints every field.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

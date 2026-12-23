@@ -1,6 +1,4 @@
 #!/bin/bash
-# A design-system package with a consistent BEM-style convention, plus an
-# uncommitted widget whose names drift from it.
 set -euo pipefail
 git init -q
 git config user.name "Robin Ellis"

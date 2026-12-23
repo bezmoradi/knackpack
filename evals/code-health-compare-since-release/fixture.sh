@@ -1,13 +1,4 @@
 #!/bin/bash
-# A marketplace order importer with ten months of history and a v1.4.0 tag.
-# Up to the tag, every import rule went into orders/importer.py's
-# import_batch(), a long function nested five deep that changed in 11 of the
-# 15 commits. After the tag, one commit split it into a function per step,
-# leaving import_batch a short loop. orders/refunds.py's reconcile_refunds(),
-# also long and deeply nested, changed three times before the tag and never
-# after. Nothing written after the tag is long or deeply nested.
-# Each commit writes every file at its step: a line ending in "#@N" exists from
-# step N on, and one ending in "#@N-M" from step N until step M.
 set -euo pipefail
 git init -q -b main
 git config user.name "Tomás Reyes"
@@ -15,7 +6,7 @@ git config user.email "tomas@example.com"
 now=$(date +%s)
 mkdir -p orders tests
 
-reveal() { # <step> <file>, the marked text on stdin
+reveal() {
 	awk -v k="$1" '
 	match($0, / +#@[0-9]+(-[0-9]+)?$/) {
 		m = substr($0, RSTART); sub(/^ +#@/, "", m); line = substr($0, 1, RSTART - 1)
@@ -25,12 +16,12 @@ reveal() { # <step> <file>, the marked text on stdin
 	{ print }' > "$2"
 }
 
-put() { # <step> <first step> <text> <file>
+put() {
 	[ "$1" -ge "$2" ] || return 0
 	printf '%s' "$3" | reveal "$1" "$4"
 }
 
-stamp() { # <days ago> <who>: set the author, committer and dates for the next git command
+stamp() {
 	ts=$((now - $1 * 86400 - 3600 * ($1 % 7)))
 	case $2 in
 	tomas) name="Tomás Reyes" email=tomas@example.com ;;
@@ -41,7 +32,7 @@ stamp() { # <days ago> <who>: set the author, committer and dates for the next g
 	export GIT_AUTHOR_DATE="$ts +0000" GIT_COMMITTER_DATE="$ts +0000"
 }
 
-commit() { # <step> <days ago> <who> <message>
+commit() {
 	if [ "$1" -lt 16 ]; then put "$1" 1 "$IMPORTER_OLD" orders/importer.py; else put "$1" 16 "$IMPORTER_NEW" orders/importer.py; fi
 	put "$1" 3 "$REFUNDS" orders/refunds.py
 	put "$1" 1 "$CATALOG" orders/catalog.py

@@ -1,6 +1,4 @@
 #!/bin/bash
-# An orders module, committed, plus an uncommitted list_orders that filters by
-# tenant correctly but sorts oldest first.
 set -euo pipefail
 git init -q
 git config user.name "Jordan Lee"

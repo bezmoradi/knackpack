@@ -1,6 +1,4 @@
 #!/bin/bash
-# A storefront's typed configuration, plus an uncommitted dotted-path accessor
-# whose recursive Paths<T> type walks into the self-referencing MenuItem.
 set -euo pipefail
 git init -q -b main
 git config user.name "Chiara Bassi"
@@ -98,7 +96,6 @@ JSON
 git add -A
 git commit -q -m "Storefront server with typed config"
 
-# Uncommitted: read settings by dotted path, with the path checked against AppConfig.
 cat > src/config/get.ts <<'TS'
 import type { AppConfig } from "./schema.js";
 

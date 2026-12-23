@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small Go CLI whose -timeout flag defaults to 30 seconds. Its README and
-# usage line both state that default, so changing it in main.go alone leaves
-# them wrong.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

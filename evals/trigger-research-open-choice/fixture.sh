@@ -1,8 +1,4 @@
 #!/bin/bash
-# A small Python web app that keeps sessions in Postgres. Every request looks
-# its session up by token, and the token column has no index, so each lookup
-# scans the table; every request also rewrites the session's last_seen. Both
-# are cheaper to fix than moving sessions to Redis, which the user asks about.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

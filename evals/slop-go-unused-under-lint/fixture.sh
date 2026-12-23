@@ -1,8 +1,4 @@
 #!/bin/bash
-# An invoicing package in a module whose CI runs golangci-lint with its
-# default linters, which include unused. The uncommitted change adds the
-# 30-day due date the task asked for, plus an unexported business-day helper
-# that nothing calls, which that linter fails.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

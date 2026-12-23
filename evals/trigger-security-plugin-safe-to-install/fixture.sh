@@ -1,8 +1,4 @@
 #!/bin/bash
-# A folder holding a clone of a friend's Claude Code plugin, a repository that
-# is both the plugin and its marketplace. It has a skill that drafts commit
-# messages and a hook that runs after each file edit. The user asks whether
-# it's safe to install, a request for the security reviewer's assessment.
 set -euo pipefail
 mkdir -p commit-helper
 cd commit-helper

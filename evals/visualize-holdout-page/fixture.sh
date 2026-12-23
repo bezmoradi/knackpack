@@ -1,14 +1,4 @@
 #!/bin/bash
-# A small FastAPI orders app with an in-process event bus. POST
-# /orders/{id}/cancel goes cancel_order -> OrderService.cancel ->
-# OrderRepository.set_status -> bus.publish("order.cancelled"). Which
-# handlers run is read at startup by load_subscriptions from
-# subscriptions.yaml, or the file EVENTS_SUBSCRIPTIONS names, which the README
-# says production sets, and imported by dotted path with importlib, so the
-# code doesn't settle it. The repository's file subscribes refund_payment and
-# release_stock; app/notify/email.py's send_cancellation_email exists but no
-# subscription file in the repository names it. app/notify/templates.py holds
-# the cancellation email as raw markup with a remote tracking pixel.
 set -euo pipefail
 export GIT_AUTHOR_DATE="2026-11-07T14:45:00Z" GIT_COMMITTER_DATE="2026-11-07T14:45:00Z"
 git init -q -b main

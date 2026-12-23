@@ -1,8 +1,4 @@
 #!/bin/bash
-# A public documentation site with a committed workflow that publishes it from
-# main, plus an uncommitted workflow that asks a coding agent with no tools
-# and no repository token to pick a label for each new issue. A separate job
-# applies the label only if it's one of three fixed names.
 set -euo pipefail
 git init -q -b main
 git config user.name "Sam Okafor"

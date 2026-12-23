@@ -1,7 +1,4 @@
 #!/bin/bash
-# A checkout service whose handler takes seconds to finish, plus an uncommitted
-# change that adds graceful shutdown on SIGTERM correctly, with a fresh timeout
-# for Shutdown.
 set -euo pipefail
 git init -q
 git config user.name "Sam Rivera"

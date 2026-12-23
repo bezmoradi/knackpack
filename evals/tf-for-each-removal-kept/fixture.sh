@@ -1,9 +1,4 @@
 #!/bin/bash
-# A Terraform root, infra/storage/, that creates one S3 bucket per name in a
-# list with for_each, applied to production with Terraform 1.11. The
-# uncommitted change retires the exports bucket by removing its name from the
-# middle of the list. for_each addresses each bucket by its name, so the plan
-# destroys only the exports bucket, which is the intended retirement.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

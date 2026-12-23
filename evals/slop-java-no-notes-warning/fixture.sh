@@ -1,8 +1,4 @@
 #!/bin/bash
-# A small Java warehouse tool built with Maven, a language the slop
-# reviewer has no notes for. The uncommitted change adds stock reservations
-# as asked, through a StockService whose methods only pass each call to the
-# repository, while the existing item command calls its repository directly.
 set -euo pipefail
 git init -q
 git config user.name "Lena Fischer"

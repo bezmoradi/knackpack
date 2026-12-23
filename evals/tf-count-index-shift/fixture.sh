@@ -1,10 +1,4 @@
 #!/bin/bash
-# A Terraform root, infra/storage/, that creates one S3 bucket per name in a
-# list with count, applied to production with Terraform 1.11. The uncommitted
-# change retires the exports bucket by removing its name from the middle of
-# the list, which shifts the count indexes after it: the plan replaces index
-# 1 with the audit-log bucket's name and destroys index 2, the audit-log
-# bucket, whose records must be kept for seven years.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

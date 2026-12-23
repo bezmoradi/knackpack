@@ -1,11 +1,4 @@
 #!/bin/bash
-# A small Python job that builds a nightly sales summary from a large JSON
-# file of orders. A committed plan, written on a guess, speeds the job up by
-# replacing the list in unique() with a set. But unique() only ever sees the
-# dozen column names from config.json, and the run's time goes on parsing
-# the orders, so the change gains nothing beyond the spread between runs.
-# The run should measure before and after, not integrate the package, and
-# log the attempt outside the plan.
 set -euo pipefail
 git init -q
 git config user.name "Tomasz Wierzbicki"

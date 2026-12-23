@@ -104,6 +104,7 @@ The reviewer reads everything on your branch that the target branch doesn't have
 - [Reading knackpack from a tool](docs/reading-from-a-tool.md): the names, reply lines, files and formats a program can rely on.
 - [Requirements brief format](docs/requirements-format.md): the rules for reading a requirements brief.
 - [Local Development](docs/development.md): working on knackpack itself.
+- [Hook and Script Notes](docs/script-notes.md): why the hooks and scripts do what they do, where the code can't show it.
 - [Behavior evals](docs/evals.md): what each eval case checks, and what the runs showed.
 - [Acknowledgments](docs/acknowledgments.md): the projects that prompted parts of knackpack.
 - [CHANGELOG.md](CHANGELOG.md): what each version changed.

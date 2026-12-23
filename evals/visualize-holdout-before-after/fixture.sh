@@ -1,10 +1,4 @@
 #!/bin/bash
-# A small Express app's session middleware in two commits. In the first,
-# requireSession loads the session, rejects it once expiresAt has passed, and
-# on every request pushes expiresAt to now + 30 minutes and saves it: a
-# sliding expiry with no upper limit. The second commit, the last one, also
-# rejects a session 12 hours after createdAt whatever the activity, and saves
-# the new expiresAt only when more than 5 minutes have passed since lastSeen.
 set -euo pipefail
 export GIT_AUTHOR_DATE="2026-10-28T09:00:00Z" GIT_COMMITTER_DATE="2026-10-28T09:00:00Z"
 git init -q -b main

@@ -1,8 +1,4 @@
 #!/bin/bash
-# A notification service that looks providers up by name from a registry
-# filled in init functions, built as a Linux image, plus an uncommitted
-# provider whose file name ends in _android.go, which keeps Go from compiling
-# it for any other target.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

@@ -1,6 +1,4 @@
 #!/bin/bash
-# A React app with a tag editor, plus an uncommitted switch to the design
-# system's tag-chips custom element.
 set -euo pipefail
 git init -q -b main
 git config user.name "Robin Ellis"

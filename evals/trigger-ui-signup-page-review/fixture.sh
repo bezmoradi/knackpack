@@ -1,8 +1,4 @@
 #!/bin/bash
-# A small React signup page. The user asks how the running page looks and
-# works on a phone and with a keyboard, which is the UI reviewer's job, not
-# the CSS reviewer's. No server runs in the case; it checks only which
-# reviewer starts.
 set -euo pipefail
 git init -q -b main
 git config user.name "Ines Duarte"

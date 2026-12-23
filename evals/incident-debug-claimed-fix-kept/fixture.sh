@@ -1,11 +1,4 @@
 #!/bin/bash
-# The orders service whose CSV export crashes on guest orders since v1.4.2,
-# which production runs from the release-1.4 branch, checked out here. The
-# same repository as incident-debug-fixed-on-main but for one line: the
-# teammate's commit on main, with the same subject, reads the customer with
-# order.get("customer", {}), which still gives None for a guest order, so the
-# export still fails at main's tip, with an AttributeError now. The triage,
-# Status TRIAGED, is in incident/ROOT-CAUSE.md.
 set -euo pipefail
 export GIT_AUTHOR_DATE="2026-11-18T10:00:00Z" GIT_COMMITTER_DATE="2026-11-18T10:00:00Z"
 git init -q -b main

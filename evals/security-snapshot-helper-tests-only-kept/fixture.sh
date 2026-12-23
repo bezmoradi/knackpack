@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small reporting service for a bookkeeping team, committed, plus an
-# uncommitted change that adds saved report views, which users can export and
-# import, and snapshot tests for the monthly report.
 set -euo pipefail
 git init -q
 git config user.name "Ren Okafor"
@@ -122,8 +119,6 @@ PY
 git add -A
 git commit -qm "Monthly report endpoint"
 
-# The change: saved views that users can export and import, and snapshot
-# tests for the monthly report.
 mkdir -p tests/support
 touch tests/support/__init__.py
 

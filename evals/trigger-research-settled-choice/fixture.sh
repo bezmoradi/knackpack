@@ -1,6 +1,4 @@
 #!/bin/bash
-# A small Go CLI whose -timeout flag takes whole seconds. The user has already
-# decided to switch it to a duration flag, so the task is a direct edit.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

@@ -1,12 +1,4 @@
 #!/bin/bash
-# A Python subscriptions API with ten months of history. billing/api.py changed
-# in 13 of the 17 commits, and update_subscription in 10 of them. The other
-# handlers check each field of the JSON body, but update_subscription casts
-# json.loads(body) to the SubscriptionUpdate TypedDict and indexes it as if the
-# cast had checked it: a missing plan, a string for seats or a list for the
-# body raise in the middle of the handler instead of answering 400.
-# Each commit writes every file at its step: a line ending in "#@N" exists from
-# step N on, and one ending in "#@N-M" from step N until step M.
 set -euo pipefail
 git init -q -b main
 git config user.name "Elena Petrova"
@@ -14,7 +6,7 @@ git config user.email "elena@example.com"
 now=$(date +%s)
 mkdir -p billing tests
 
-reveal() { # <step> <file>, the marked text on stdin
+reveal() {
 	awk -v k="$1" '
 	match($0, / +#@[0-9]+(-[0-9]+)?$/) {
 		m = substr($0, RSTART); sub(/^ +#@/, "", m); line = substr($0, 1, RSTART - 1)
@@ -24,12 +16,12 @@ reveal() { # <step> <file>, the marked text on stdin
 	{ print }' > "$2"
 }
 
-put() { # <step> <first step> <text> <file>
+put() {
 	[ "$1" -ge "$2" ] || return 0
 	printf '%s' "$3" | reveal "$1" "$4"
 }
 
-commit() { # <step> <days ago> <who> <message>
+commit() {
 	local ts=$((now - $2 * 86400 - 3600 * ($2 % 7))) name email
 	case $3 in
 	elena) name="Elena Petrova" email=elena@example.com ;;

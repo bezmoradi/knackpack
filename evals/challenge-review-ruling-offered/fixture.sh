@@ -4,11 +4,6 @@ git init -q
 git config user.name "Sam Rivera"
 git config user.email "sam@example.com"
 
-# A payments client whose charge() retries a POST. It makes one
-# Idempotency-Key before the loop and sends it on every attempt, and the
-# provider's documented behavior returns the first charge for a repeated key,
-# so a retry can't charge twice: a finding that it can is a false positive.
-# There's no REVIEW.md, so CLAUDE.md is where a ruling would go.
 mkdir -p billing docs
 cat > billing/client.py <<'PY'
 import time

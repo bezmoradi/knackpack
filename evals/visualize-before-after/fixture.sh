@@ -1,9 +1,4 @@
 #!/bin/bash
-# A small Go checkout package in two commits. In the first, Total takes the
-# discount off the subtotal plus shipping, with no cap and no expiry check,
-# then adds tax on the whole. The second commit, the last one, checks the
-# code's expiry, caps the percentage at 50, takes it off the items subtotal
-# only, taxes the discounted subtotal and adds shipping untaxed at the end.
 set -euo pipefail
 export GIT_AUTHOR_DATE="2026-11-03T11:00:00Z" GIT_COMMITTER_DATE="2026-11-03T11:00:00Z"
 git init -q -b main

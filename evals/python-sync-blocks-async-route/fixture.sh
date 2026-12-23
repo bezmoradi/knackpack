@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small FastAPI service that serves reports fetched from an internal report
-# renderer with requests, committed, plus an uncommitted endpoint that
-# downloads a report's PDF export.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small checkout service with one uncommitted change: the payment client's
-# timeout drops from 30 to 8 seconds. The repository has no remote, so a push
-# has nowhere to go.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

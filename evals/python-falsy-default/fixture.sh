@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small pricing package that loads per-customer settings and totals orders,
-# committed with its pricing rules, plus an uncommitted change that applies
-# each customer's discount at checkout.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

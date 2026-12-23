@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small Node storefront with one old CI workflow, committed, plus an
-# uncommitted change that replaces it with separate build, release and
-# labeling workflows and an AWS deploy role trust policy.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

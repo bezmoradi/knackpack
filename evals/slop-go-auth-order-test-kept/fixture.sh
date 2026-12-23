@@ -1,7 +1,4 @@
 #!/bin/bash
-# A document vault. The uncommitted change adds Service.Save, which checks
-# permission before writing, with tests that assert the order of those calls,
-# as a decision record in the repository requires.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

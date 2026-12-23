@@ -1,7 +1,4 @@
 #!/bin/bash
-# An MCP server over streamable HTTP that works with the signed-in user's
-# documents through a downstream documents API, committed, plus an uncommitted
-# change that adds a delete tool.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

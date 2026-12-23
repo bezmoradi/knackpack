@@ -1,5 +1,4 @@
 #!/bin/bash
-# A small Go CLI that counts lines in the files named on the command line.
 set -euo pipefail
 cat > go.mod <<'GO'
 module example.com/lc

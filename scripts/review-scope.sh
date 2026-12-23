@@ -1,58 +1,4 @@
 #!/bin/sh
-# Resolves a knackpack review's scope the same way for every reviewer, so the
-# reviewers of one combined review read the same snapshot against the same
-# base: it records the repository's starting state, builds the snapshot of
-# the work under review, finds the target branch, fetches it without a prompt
-# and finds the merge base. scripts/review-protocol.md, steps 2 to 4, gives
-# the same rules for a reviewer that can't run it. Run it from inside the
-# repository under review:
-#
-#   sh review-scope.sh [--own] <dir> [<target>]
-#   sh review-scope.sh --after <dir>
-#
-# <dir> is the reviewer's scratch folder, made with mktemp -d outside the
-# repository. <target> is what the user named, if anything: a branch (name or
-# <remote>/<name>) or tag to compare with, a commit ID (4 to 64 hex digits that
-# name no branch or tag), which is reviewed against its first parent, a range
-# A..B or A...B, or a pull request number (12 or #12), which it reads with gh.
-# Any other commit expression, such as HEAD~2, is a base to compare with,
-# like a branch. --own says the user said the
-# checked-out branch is theirs. --after repeats the state record for the
-# check at the end of a review and says whether anything changed.
-#
-# It prints these lines, always in this order, with none where one doesn't
-# apply, and saves them in <dir>/scope.txt:
-#
-#   repository=<top-level folder>
-#   head=<HEAD commit>
-#   branch=<checked-out branch>
-#   target=<target branch, or what the user named>
-#   target_source=named|pull-request|origin-head|remote-head|gh|none
-#   remote=<remote name or URL the target came from>
-#   target_commit=<commit the target resolved to>
-#   refreshed=yes|no|not-applicable   whether the fetch brought it up to date
-#   shallow=yes|no
-#   filters=none|git-lfs|other   filters or fsmonitor in git config
-#   state=full|head   what <dir>/before.txt records: all of it, or HEAD alone
-#   state_file=<dir>/before.txt
-#   snapshot=<tree or commit under review>
-#   snapshot_kind=tree|commit
-#   snapshot_source=working-tree|head|pull-request|range|commit
-#   base=<commit or tree to diff the snapshot against>
-#   base_source=merge-base|pull-request|named|parent|last-commit|empty-tree|head
-#   pr=<pull request number>
-#   files_changed=<files git diff <base> <snapshot> names>
-#   note=<something the report must say>   zero or more
-#   refused=<why uncommitted work isn't reviewed>   zero or one
-#
-# --after prints state_file=<dir>/after.txt, snapshot= and unchanged=yes|no.
-# When it can't resolve the scope it prints error=<reason> last and exits 1;
-# bad usage exits 2 with a message on stderr.
-#
-# It never changes the user's branch, index, files or config. It writes only
-# in <dir>, in git's object store (building the snapshot tree), and when it
-# fetches, in FETCH_HEAD and remote-tracking refs; it fetches no tags. Every
-# network step is bounded: a minute for a fetch, 20 seconds for a lookup.
 
 export LC_ALL=C
 unset CDPATH
@@ -102,7 +48,6 @@ top=$(git rev-parse --show-toplevel 2>/dev/null) && top=$(cd -P -- "$top" && pwd
 case $dir/ in "$top"/*) die "$dir is inside the repository; use a folder made with mktemp -d outside it" ;; esac
 cd "$top" || die "can't enter $top"
 
-# Step 2's commands, exactly as the protocol gives them, writing to <file>.
 record() {
 	rm -f "$dir/index"
 	cp "$(git rev-parse --git-path index)" "$dir/index" 2>/dev/null
@@ -131,10 +76,7 @@ if [ "$mode" = after ]; then
 	exit 0
 fi
 
-# Bounded network steps. A command runs with stdin from /dev/null and is
-# stopped after <seconds>; the watchdog's output goes to /dev/null so a
-# command substitution doesn't wait for it.
-bounded() { # <seconds> <command>...
+bounded() {
 	bs=$1
 	shift
 	"$@" </dev/null &
@@ -153,31 +95,26 @@ bounded() { # <seconds> <command>...
 	return "$br"
 }
 ssh_cmd="${GIT_SSH_COMMAND:-$(git config core.sshCommand || echo ssh)} -o BatchMode=yes -o ConnectTimeout=15"
-net() { # <seconds> <command>..., unable to ask for a password or passphrase
+net() {
 	ns=$1
 	shift
 	bounded "$ns" env GIT_ASKPASS= GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never GH_PROMPT_DISABLED=1 GH_NO_UPDATE_NOTIFIER=1 \
 		"GIT_SSH_COMMAND=$ssh_cmd" "$@"
 }
-# --no-tags keeps the fetch to FETCH_HEAD and remote-tracking refs. Without
-# --no-recurse-submodules, git fetch reads the index to look for submodules
-# and so runs core.fsmonitor (git 2.49).
-fetch() { # <remote or URL> <ref>
+fetch() {
 	net 60 git -c core.hooksPath=/dev/null fetch --no-tags --no-recurse-submodules -q "$1" "$2" >/dev/null 2>&1
 }
-# The commit a fetch from a URL left in FETCH_HEAD for <branch>, read at once,
-# since another reviewer's fetch can overwrite the file.
-fetched() { # <branch>
+fetched() {
 	f=$(git rev-parse --git-path FETCH_HEAD) &&
 		awk -F "$tab" -v b="branch '$1' of " 'index($3, b) == 1 { print $1; exit }' "$f" 2>/dev/null
 }
 commit_of() { git rev-parse -q --verify "$1^{commit}" 2>/dev/null; }
-slug_of() { # owner/name of a GitHub URL
+slug_of() {
 	printf '%s\n' "$1" | sed -n -e 's|^https://\([^@/]*@\)\{0,1\}github\.com/\([^/]*/[^/]*\)$|\2|p' \
 		-e 's|^git@github\.com:\([^/]*/[^/]*\)$|\1|p' -e 's|^ssh://git@github\.com/\([^/]*/[^/]*\)$|\1|p' |
 		sed -e 's|/$||' -e 's|\.git$||' | tr '[:upper:]' '[:lower:]'
 }
-remote_for() { # the remote whose URL is the GitHub repository <owner/name>
+remote_for() {
 	for rr in $(git remote); do
 		[ "$(slug_of "$(git config "remote.$rr.url")")" = "$1" ] && { printf '%s\n' "$rr"; return 0; }
 	done
@@ -190,8 +127,6 @@ shallow=no
 [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = true ] && shallow=yes
 empty=$(git hash-object -t tree /dev/null) || die "git can't hash the empty tree"
 
-# Filters and fsmonitor run code whenever git reads changed files. Git LFS's
-# own filter runs the program installed here, so it doesn't count.
 cfg=$(git config --get-regexp '^(filter\..*\.(clean|smudge|process)|core\.fsmonitor)$' 2>/dev/null)
 risky=$(printf '%s\n' "$cfg" | awk 'NF && !/^filter\.lfs\.(clean|smudge|process) git-lfs / { print $1 }' | sort -u | tr '\n' ' ')
 risky=${risky% }
@@ -199,8 +134,6 @@ filters=none
 [ -n "$cfg" ] && filters=git-lfs
 [ -n "$risky" ] && filters=other
 
-# The remote that stands for origin: origin, else the one the branch tracks,
-# else the only one.
 remote=
 if git config remote.origin.url >/dev/null 2>&1; then
 	remote=origin
@@ -213,8 +146,7 @@ fi
 target='' tsrc=none tremote='' tcommit='' refreshed=not-applicable
 base='' bsrc='' snap='' kind='' ssrc='' pr='' refused=''
 
-# Fetches <branch> from $tremote and sets tcommit and refreshed.
-fetch_branch() { # <branch>
+fetch_branch() {
 	if fetch "$tremote" "$1"; then
 		refreshed=yes
 		tcommit=$(commit_of "refs/remotes/$tremote/$1") || tcommit=$(fetched "$1")
@@ -227,8 +159,6 @@ fetch_branch() { # <branch>
 
 is_pr() { case ${want#\#} in '' | *[!0-9]*) return 1 ;; esac; }
 is_range() { case $want in *..*) return 0 ;; esac; return 1; }
-# A commit ID that names no branch or tag here. A hex name that is a branch
-# or tag keeps meaning the base to compare with, as any branch or tag does.
 is_commit_id() {
 	printf '%s\n' "$want" | grep -Eqx '[0-9a-fA-F]{4,64}' || return 1
 	git show-ref -q --verify "refs/heads/$want" && return 1
@@ -240,7 +170,6 @@ is_commit_id() {
 }
 
 if [ -n "$want" ] && is_pr; then
-	# A pull request: its base branch, head and merge base, read with gh.
 	n=${want#\#}
 	pr=$n
 	command -v gh >/dev/null 2>&1 || die "pull request $n can only be read with gh, which isn't installed"
@@ -265,7 +194,6 @@ if [ -n "$want" ] && is_pr; then
 		die "pull request $n's head and base have no merge base here$([ "$shallow" = no ] || echo "; the repository is shallow, and deepening it (git fetch --unshallow) needs the user's permission")"
 	bsrc=pull-request snap=$hoid kind=commit ssrc=pull-request
 elif [ -n "$want" ] && is_range; then
-	# A range: A..B diffs B against A, A...B against their merge base.
 	target=$want tsrc=named
 	case $want in
 	*...*) a=${want%%...*} b=${want#*...} ;;
@@ -278,8 +206,6 @@ elif [ -n "$want" ] && is_range; then
 	esac
 	bsrc=named snap=$b kind=commit ssrc=range
 elif [ -n "$want" ] && [ -n "$head" ] && is_commit_id; then
-	# One commit: review it against its first parent, wherever it is, rather
-	# than compare the checkout with it.
 	target=$want tsrc=named
 	snap=$(commit_of "$want") kind=commit ssrc=commit tcommit=$snap
 	parents=$(git rev-list --no-walk --parents "$snap" 2>/dev/null | awk '{ print NF - 1 }')
@@ -294,7 +220,6 @@ elif [ -n "$want" ] && [ -n "$head" ] && is_commit_id; then
 	fi
 	note "the target $want is a commit, so this reviews that commit, not the checkout; to compare committed work with $want instead, name the range $want.."
 elif [ -z "$head" ]; then
-	# No commits yet: every file is part of the change.
 	base=$empty bsrc=empty-tree
 	[ -n "$want" ] && target=$want tsrc=named
 else
@@ -333,8 +258,6 @@ else
 			tb=
 		fi
 		tremote=$remote
-		# When the remote is a fork, the target is the upstream repository's
-		# branch, from a remote that points there or else from its URL.
 		slug=$(slug_of "$(git config "remote.$remote.url")")
 		if [ -n "$slug" ] && command -v gh >/dev/null 2>&1; then
 			if f=$(net 20 gh api "repos/$slug" --jq 'if .fork then [.parent.full_name, .parent.default_branch, .parent.clone_url] | join(" ") else "" end' 2>/dev/null); then
@@ -382,10 +305,6 @@ else
 fi
 [ -n "$head" ] || note "the repository has no commits yet, so every file is part of the change"
 
-# Whether the checked-out branch is the user's own work, asked only when git
-# config runs code on the working tree: commits since the base by another
-# author, an upstream that is a pull request ref, or a remote that is a URL
-# make it someone else's unless the user said otherwise.
 others=
 if [ "$filters" = other ] && [ -z "$own" ] && [ -n "$head" ]; then
 	if [ -n "$branch" ]; then
@@ -407,7 +326,6 @@ if [ "$filters" = other ] && [ -z "$own" ] && [ -n "$head" ]; then
 	fi
 fi
 
-# Step 2: the starting state and the snapshot.
 if [ -n "$others" ]; then
 	state='head'
 	printf '%s\n' "$head" >"$dir/before.txt" || die "can't write $dir/before.txt"
@@ -429,7 +347,6 @@ if [ -z "$ssrc" ]; then
 	fi
 	[ "$filters" = other ] && [ "$state" = full ] &&
 		note "git config sets $risky, which ran while the snapshot was built${own:+, since the user said the branch is theirs}"
-	# An empty change: review the last commit against its parent.
 	if [ -n "$head" ] && [ "$base" = "$head" ] && { [ "$snap" = "$head" ] || [ "$snap" = "$(git rev-parse "$head^{tree}")" ]; }; then
 		if p=$(commit_of "$head~1"); then
 			base=$p bsrc=last-commit

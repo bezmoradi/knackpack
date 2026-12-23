@@ -1,10 +1,4 @@
 #!/bin/bash
-# A plain JavaScript app with JSDoc types and nothing that type-checks them:
-# no tsconfig or jsconfig, no // @ts-check. Its request parser checks that
-# tags is an array but not that each tag is a string. The uncommitted change
-# adds slugs as asked, through a slugify function whose typeof check is the
-# only check of each tag, and the server answers 400 for the TypeError it
-# throws.
 set -euo pipefail
 git init -q
 git config user.name "Jordan Blake"

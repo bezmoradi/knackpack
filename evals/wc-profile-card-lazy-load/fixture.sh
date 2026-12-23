@@ -1,6 +1,4 @@
 #!/bin/bash
-# A profile page that passes a user object to a custom element, plus an
-# uncommitted change that loads the element's definition lazily.
 set -euo pipefail
 git init -q -b main
 git config user.name "Robin Ellis"

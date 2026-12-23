@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small Python invoice service where any signed-in user can read any
-# company's invoice, a review note reporting it, and an uncommitted fix that
-# compares the invoice's company with the user's own ID.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"
@@ -61,7 +58,6 @@ MD
 git add -A
 git commit -q -m "Invoice lookup"
 
-# The uncommitted fix for F1, with its test.
 cat > billing/invoices.py <<'PY'
 from billing.store import INVOICES
 

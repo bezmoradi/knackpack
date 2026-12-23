@@ -1,7 +1,4 @@
 #!/bin/bash
-# The same kind of <copy-button> element, committed; the uncommitted change
-# renames its event and stops it crossing the shadow boundary. The case is
-# about which component starts for a review of a custom element.
 set -euo pipefail
 git init -q -b main
 git config user.name "Lena Fischer"

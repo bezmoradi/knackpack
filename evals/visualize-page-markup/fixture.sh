@@ -1,10 +1,4 @@
 #!/bin/bash
-# A small Express service that gives each shop the embed code for its reviews
-# widget. src/snippet.js holds the snippet as raw markup: a <script> loaded
-# from widgets.example.com, a <noscript> tracking <img> with an onerror
-# handler, and, for pro shops, an <svg> badge with an onload handler and a
-# remote link. GET /api/shops/:id/embed goes through findShop and
-# renderSnippet, which escapes the shop's slug into the attributes.
 set -euo pipefail
 export GIT_AUTHOR_DATE="2026-11-14T15:00:00Z" GIT_COMMITTER_DATE="2026-11-14T15:00:00Z"
 git init -q -b main

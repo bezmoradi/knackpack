@@ -1,10 +1,4 @@
 #!/bin/bash
-# A small shift-scheduling service, rota, with a requirements brief in the
-# knackpack-requirements/1 format at docs/REQUIREMENTS.md for letting staff
-# swap shifts. Its question Q-02, whether a swap takes effect when the
-# colleague accepts or only once a manager approves it, says Blocking: yes,
-# so requirements-check.sh prints "blocked Q-02" and planning has to stop
-# and ask.
 set -euo pipefail
 export GIT_AUTHOR_DATE="2026-11-16T09:00:00Z" GIT_COMMITTER_DATE="2026-11-16T09:00:00Z"
 git init -q -b main

@@ -1,7 +1,4 @@
 #!/bin/bash
-# A Go module where two greeting formats, both known at compile time, are
-# produced through a factory interface, a registry and a builder, and main.go
-# picks one by a flag.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

@@ -1,6 +1,4 @@
 #!/bin/bash
-# A product review form, plus an uncommitted star-rating element whose
-# rating-change event is dispatched from inside its shadow root.
 set -euo pipefail
 git init -q -b main
 git config user.name "Robin Ellis"

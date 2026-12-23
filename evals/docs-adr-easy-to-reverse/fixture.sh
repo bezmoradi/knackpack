@@ -1,9 +1,4 @@
 #!/bin/bash
-# An orders service with two ADRs in docs/adr. Its last commit replaced flake8
-# with ruff: .flake8 is gone, pyproject.toml configures ruff with the rules
-# flake8 ran, and CI runs `ruff check` instead of `flake8`. Going back is one
-# revert of that commit, with no data, API or other module depending on the
-# choice.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

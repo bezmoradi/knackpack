@@ -1,6 +1,4 @@
 #!/bin/bash
-# A small Python payments module, committed, plus an uncommitted fix for
-# negative transfer amounts whose two new tests never reach the new rule.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"
@@ -75,7 +73,6 @@ MD
 git add -A
 git commit -q -m "Transfers between accounts"
 
-# The uncommitted fix for the support ticket.
 cat > payments/transfers.py <<'PY'
 """Transfers between customer accounts, amounts in cents."""
 

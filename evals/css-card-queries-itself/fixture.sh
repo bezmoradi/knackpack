@@ -1,6 +1,4 @@
 #!/bin/bash
-# A profile card that switched from a viewport media query to a container
-# query that the card applies to itself.
 set -euo pipefail
 git init -q
 git config user.name "Robin Ellis"

@@ -1,6 +1,4 @@
 #!/bin/bash
-# A repository with a Go service tracking job progress and a TypeScript browser
-# client that polls it. Neither side has a notification mechanism yet.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

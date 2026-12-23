@@ -1,6 +1,4 @@
 #!/bin/bash
-# A small router package shared by a storefront's pages, plus an uncommitted
-# change that infers route params with nested conditional and template-literal types.
 set -euo pipefail
 git init -q -b main
 git config user.name "Felix Brandt"
@@ -127,7 +125,6 @@ MD
 git add -A
 git commit -q -m "Router 1.3.0: optional parameters"
 
-# Uncommitted: typed routes, released as 1.4.0.
 cat > src/params.ts <<'TS'
 // Type-level version of compilePattern in match.ts: keep the two in step.
 

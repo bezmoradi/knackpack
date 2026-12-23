@@ -1,9 +1,4 @@
 #!/bin/bash
-# A notes CLI in Rust that ships for Linux, macOS and Windows, whose CI
-# denies warnings on all three. The uncommitted change moves the notes file
-# into each platform's config folder as asked. Its private %APPDATA% helper
-# is called only from the #[cfg(windows)] config_dir, so it's dead in a Linux
-# or macOS build, which #[allow(dead_code)] keeps from failing CI there.
 set -euo pipefail
 git init -q
 git config user.name "Priya Raman"

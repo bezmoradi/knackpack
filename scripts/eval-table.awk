@@ -1,13 +1,3 @@
-# Reads the eval table under "## Before you publish" in .claude/CLAUDE.md and
-# prints one line per tag: <tag> TAB <options> TAB <grants> TAB <row number>,
-# or a line starting with ! for a row it can't read. scripts/check.sh's drift
-# check and scripts/eval-picker.sh both read the table through this file, so
-# the table has one reader. Run it with LC_ALL=C.
-#
-# A row's Tags cell holds its tags and, starting with --, the options added to
-# them; its Grants cell starts with the grants in backticks, or with "none",
-# and any prose after that explains them. A row that names two tags names the
-# one to run while iterating first, and the -holdout one to confirm with.
 /^## / { on = ($0 ~ /^## Before you publish[[:space:]]*$/); next }
 !on || $0 !~ /^[[:space:]]*\|/ { next }
 {

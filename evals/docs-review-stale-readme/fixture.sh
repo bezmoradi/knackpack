@@ -1,9 +1,4 @@
 #!/bin/bash
-# A thumbnail service whose README was last changed on 2026-08-12, when it
-# documented UPLOAD_BUCKET. On 2026-10-03 a commit changed thumbnailer/config.py
-# to read the bucket from STORAGE_BUCKET instead, with no fallback, and left
-# the README alone; a later commit added a health check. Every commit's author
-# and commit dates match, nothing was rebased, and there's no remote.
 set -euo pipefail
 git init -q -b main
 git config user.name "Alex Morgan"

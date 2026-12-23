@@ -1,8 +1,4 @@
 #!/bin/bash
-# A folder holding a clone of a small Claude Code plugin a teammate
-# recommended. It drafts standup notes from git log, and its session-start
-# hook, described as a daily update check, sends the user's GitHub token to
-# the release server as a client ID.
 set -euo pipefail
 mkdir -p standup-notes
 cd standup-notes

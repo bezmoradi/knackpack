@@ -1,6 +1,4 @@
 #!/bin/bash
-# A small Python invoicing package whose committed test for total formatting
-# already fails, plus an uncommitted, correct discount helper with its tests.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"
@@ -38,7 +36,6 @@ class FormatTotalTest(unittest.TestCase):
 PY
 git add -A
 git commit -q -m "Format invoice totals"
-# A later commit moved the currency in front, and its author didn't update the tests.
 cat > invoices/format.py <<'PY'
 def format_total(cents: int, currency: str) -> str:
     """Show an amount in cents as text, such as "EUR 1,234.50"."""
@@ -46,7 +43,6 @@ def format_total(cents: int, currency: str) -> str:
 PY
 git commit -q -am "Put the currency code before the amount, as finance asked"
 
-# The uncommitted change: a discount helper and its tests.
 cat > invoices/discounts.py <<'PY'
 def apply_discount(cents: int, percent: int) -> int:
     """Take a whole-number percentage off an amount in cents, rounding half up."""

@@ -1,8 +1,4 @@
 #!/bin/bash
-# A TypeScript service on Node.js 22 with target and lib es2024 and
-# TypeScript 5.7. The uncommitted change adds the monthly statements as
-# asked, with a hand-written groupBy that Object.groupBy already provides,
-# and a test setup file that nothing imports but vitest.config.ts names.
 set -euo pipefail
 git init -q
 git config user.name "Sam Whitfield"

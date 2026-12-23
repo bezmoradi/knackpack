@@ -1,7 +1,4 @@
 #!/bin/bash
-# A small notification service that fans one message out to email and SMS
-# relays concurrently, committed with its delivery rules, plus an uncommitted
-# change that adds a mobile push channel.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"

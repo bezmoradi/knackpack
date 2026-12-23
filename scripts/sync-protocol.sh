@@ -1,12 +1,4 @@
 #!/bin/sh
-# Copies scripts/review-protocol.md, the one source of the review protocol,
-# over the "## Review protocol" section that ends every agent file, so each
-# agent still ships complete. Edit the source, never an agent's copy, then
-# run from anywhere in the repository:
-#
-#   sh scripts/sync-protocol.sh
-#
-# scripts/check.sh fails when an agent's copy differs from the source.
 
 cd "$(dirname -- "$0")/.." || exit 1
 src=scripts/review-protocol.md

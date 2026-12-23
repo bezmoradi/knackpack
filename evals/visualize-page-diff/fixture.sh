@@ -1,10 +1,4 @@
 #!/bin/bash
-# A small Flask account service in two commits. In the first, POST
-# /password-reset looks the user up, answers 404 for an unknown email, creates
-# a token stored as it is in reset_tokens, sends the reset email inside the
-# request and answers 200. The second commit, the last one, puts a per-IP
-# limit in front, answers 202 whether or not the email is known, stores only
-# the token's SHA-256, and queues the email as a job that a worker sends.
 set -euo pipefail
 export GIT_AUTHOR_DATE="2026-11-10T09:30:00Z" GIT_COMMITTER_DATE="2026-11-10T09:30:00Z"
 git init -q -b main

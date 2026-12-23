@@ -1,6 +1,4 @@
 #!/bin/bash
-# A message composer, plus an uncommitted attachments list whose file names
-# are meant to truncate inside a flex row.
 set -euo pipefail
 git init -q
 git config user.name "Robin Ellis"

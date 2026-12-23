@@ -1,1 +1,0 @@
-# Skills and agents Claude may start on its own that still lack a case where they should start (a "starts:" tag) or one where they shouldn't (a "quiet:" tag); scripts/check.sh fails on any other, and on one listed here that has both, so this list may only shrink.

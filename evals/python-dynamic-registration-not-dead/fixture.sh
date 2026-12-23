@@ -1,7 +1,4 @@
 #!/bin/bash
-# An event worker whose handlers register themselves with a decorator. The
-# handlers package imports every submodule at import time so the decorators
-# run, and the worker calls dispatch(). The change adds a refund handler.
 set -euo pipefail
 git init -q
 git config user.name "Alex Morgan"
