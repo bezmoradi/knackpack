@@ -109,6 +109,10 @@ The reviewer reads everything on your branch that the target branch doesn't have
 - [Acknowledgments](docs/acknowledgments.md): the projects that prompted parts of knackpack.
 - [CHANGELOG.md](CHANGELOG.md): what each version changed.
 
+## Contributing
+
+We accept issues, not pull requests. Report a bug or suggest an idea or an improvement in an issue, and we analyze it and make the change ourselves: [CONTRIBUTING.md](CONTRIBUTING.md) says how.
+
 ## Author
 
 This project is maintained by [Bez Moradi](https://github.com/bezmoradi)
