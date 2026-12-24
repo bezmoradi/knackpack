@@ -92,7 +92,7 @@ jobs:
           persist-credentials: false
       - name: Install Claude Code
         run: |
-          curl -fsSL https://claude.ai/install.sh | bash
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          sh scripts/lint.sh claude "$RUNNER_TEMP/claude-code"
+          echo "$RUNNER_TEMP/claude-code" >> "$GITHUB_PATH"
       - name: Validate the plugin and run its hooks and scripts
         run: sh scripts/check-plugin.sh

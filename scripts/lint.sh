@@ -6,20 +6,20 @@ lychee=docker.io/lycheeverse/lychee:0.24.2@sha256:e2d19e57cf6ab037026f20b8e449a1
 markdownlint=docker.io/davidanson/markdownlint-cli2:v0.24.2@sha256:c768e94d8bb161c449bde28f60656929ca1f02c3010a405f65c9cac71563a889
 shellcheck=docker.io/koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149
 zizmor=ghcr.io/zizmorcore/zizmor:1.33.1@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516
+claude=2.1.357 claude_sha=13a0a73b1ffac5dd027d6ae91715fe2d23f5c64d6a48ddf70b7012f9ece5dc62
 gitleaks=8.30.1
 typos=1.52.0
 github=https://github.com
 
 usage() {
-	printf 'usage: sh scripts/lint.sh tests [--staged] | spelling | actionlint | zizmor | shell | markdown | links | secrets\n' >&2
+	printf 'usage: sh scripts/lint.sh tests [--staged] | spelling | actionlint | zizmor | shell | markdown | links | secrets | claude <folder>\n' >&2
 	exit 2
 }
 fail() {
 	printf 'lint: %s\n' "$1" >&2
 	exit 1
 }
-case $#,${2-} in 1, | 2,--staged) ;; *) usage ;; esac
-[ "$#" = 1 ] || [ "$1" = tests ] || usage
+case $#,${1-},${2-} in 1,claude, | 2,claude, | 2,claude,-*) usage ;; 1,* | 2,tests,--staged | 2,claude,*) ;; *) usage ;; esac
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/knackpack-lint.XXXXXX") || exit 2
 trap 'rm -rf "$tmp"' EXIT
@@ -40,10 +40,14 @@ offline() { in_checkout --network none "$@"; }
 in_checkout() { docker run --rm -v "$(pwd):/knackpack:ro" -w /knackpack "$@"; }
 
 download() {
-	url=$1 expected=$2 program=$3
+	url=$1 expected=$2
 	curl -fsSL --retry 3 -o "$tmp/archive" "$url" || fail "can't download $url"
 	if command -v sha256sum >/dev/null 2>&1; then sum=$(sha256sum <"$tmp/archive"); else sum=$(shasum -a 256 <"$tmp/archive"); fi
 	[ "${sum%% *}" = "$expected" ] || fail "$url has the SHA-256 ${sum%% *}, not $expected"
+}
+unpack() {
+	download "$1" "$2"
+	program=$3
 	tar -xzf "$tmp/archive" -C "$tmp" "$program" || fail "can't unpack $program from $url"
 }
 machine=$(uname -s)-$(uname -m)
@@ -67,7 +71,7 @@ check_spelling() {
 	Darwin-arm64) build=aarch64-apple-darwin sha=90724dd2905cb1ce033343c71ed60e52fe898674f882803e3110cd228e09e1c5 ;;
 	*) fail "no typos version is pinned for $machine" ;;
 	esac
-	download "$github/crate-ci/typos/releases/download/v$typos/typos-v$typos-$build.tar.gz" "$sha" ./typos
+	unpack "$github/crate-ci/typos/releases/download/v$typos/typos-v$typos-$build.tar.gz" "$sha" ./typos
 	list_files .
 	with_files ./ "$tmp/typos" --isolated --config .typos.toml
 }
@@ -90,7 +94,7 @@ check_secrets() {
 	*) fail "no gitleaks version is pinned for $machine" ;;
 	esac
 	[ "$(git rev-parse --is-shallow-repository)" = false ] || fail "this clone has only part of the history; run git fetch --unshallow"
-	download "$github/gitleaks/gitleaks/releases/download/v$gitleaks/gitleaks_${gitleaks}_$build.tar.gz" "$sha" gitleaks
+	unpack "$github/gitleaks/gitleaks/releases/download/v$gitleaks/gitleaks_${gitleaks}_$build.tar.gz" "$sha" gitleaks
 	git_folder=$(git rev-parse --absolute-git-dir) || fail "can't find the git folder"
 	history='--full-history --text -m --diff-filter=d HEAD'
 	git log -p $history >"$tmp/history" || fail "git can't read the history"
@@ -100,6 +104,13 @@ check_secrets() {
 	cat "$tmp/report"
 	[ "$status" = 0 ] || exit 1
 	! grep -q ' 0 commits scanned\.$' "$tmp/report" || fail "gitleaks read no commit"
+}
+
+install_claude() {
+	[ "$machine" = Linux-x86_64 ] || fail "Claude Code is pinned for GitHub's Linux runners only, not for $machine; install it yourself"
+	host=downloads.claude.ai
+	download "https://$host/claude-code-releases/$claude/linux-x64/claude" "$claude_sha"
+	mkdir -p "$1" && mv "$tmp/archive" "$1/claude" && chmod +x "$1/claude" || fail "can't put Claude Code into $1"
 }
 
 case $1 in
@@ -119,5 +130,6 @@ markdown)
 	;;
 links) check_links ;;
 secrets) check_secrets ;;
+claude) install_claude "$2" ;;
 *) usage ;;
 esac
