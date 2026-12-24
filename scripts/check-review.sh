@@ -5,44 +5,64 @@
 cd "$(dirname -- "$0")/.." || exit 1
 . scripts/check-common.sh
 
-wf=.github/workflows/claude-code-review.yml
-review_ok=1
-review_fail() {
-	fail "$wf: $1"
-	review_ok=0
+workflow=.github/workflows/claude-code-review.yml
+limits_ok=1
+broken() {
+	fail "$workflow: $1"
+	limits_ok=0
 }
-grep -v '^[[:space:]]*#' "$wf" >"$tmp/wf"
-awk '/^[^[:space:]]/ { injobs = ($0 ~ /^jobs:/); job = ""; next }
-	injobs && /^  [^[:space:]]/ { job = $0; sub(/^  /, "", job); sub(/:.*/, "", job); next }
-	injobs && job == "review"' "$tmp/wf" >"$tmp/review"
-[ -s "$tmp/review" ] || review_fail "has no review job"
-perms=$(awk '
-	function indent(s) { match(s, /^ */); return RLENGTH }
-	/^    permissions:/ { on = 1; v = $0; sub(/^    permissions:[[:space:]]*/, "", v); sub(/[[:space:]]*#.*/, "", v); if (v != "") print v; next }
-	on && NF && indent($0) <= 4 { on = 0 }
-	on && NF { v = $0; sub(/[[:space:]]+#.*/, "", v); gsub(/[[:space:]]/, "", v); print v }' "$tmp/review" | LC_ALL=C sort | tr '\n' ' ')
-[ "$perms" = 'contents:read pull-requests:write ' ] ||
-	review_fail "the review job's permissions must be exactly contents: read and pull-requests: write, one per line, not: ${perms:-none}"
-grep -Eq '^[[:space:]]+github_token:[[:space:]]*[$][{][{][[:space:]]*github[.]token[[:space:]]*[}][}][[:space:]]*(#.*)?$' "$tmp/review" ||
-	review_fail "the review must pass github_token: \${{ github.token }}, or the action may use the Claude app's token, which can push"
-tool_list() {
-	sed -n "s/.*--$1[[:space:]=]*\"\([^\"]*\)\".*/\1/p" "$tmp/review" | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; /^$/d'
-}
-denied=$(tool_list 'disallowed-\{0,1\}[Tt]ools')
-missing=
-for t in Edit Write MultiEdit NotebookEdit; do
-	printf '%s\n' "$denied" | grep -qx "$t" || missing="$missing $t"
-done
-[ -z "$missing" ] || review_fail "--disallowedTools, as one double-quoted list, doesn't name:$missing"
-grep -e '--allowed-\{0,1\}[Tt]ools' "$tmp/review" | grep -qv -e '--allowed-\{0,1\}[Tt]ools[[:space:]=]*"' &&
-	review_fail "write --allowedTools as one double-quoted, comma-separated list, which this check can read"
-pr='${{ github.event.pull_request.number }}'
-extra=$(tool_list 'allowed-\{0,1\}[Tt]ools' | grep -vxF -e "Bash(gh pr diff $pr)" -e "Bash(gh pr diff $pr --name-only)" -e "Bash(gh pr view $pr)" \
-	-e mcp__github_inline_comment__create_inline_comment | tr '\n' ' ')
-[ -z "$extra" ] || review_fail "--allowedTools approves more than the three gh pr commands and the inline-comment tool: $extra"
-bad=$(grep -oE -e 'use_commit_signing|ssh_signing_key|mcp__github_file_ops|mcp__github(__|[^_[:alnum:]]|$)' \
-	-e 'dangerously-skip-permissions|--permission-mode|bypassPermissions' "$tmp/wf" | sed 's/[^_[:alnum:]-]$//' | LC_ALL=C sort -u | tr '\n' ' ')
-[ -z "$bad" ] || review_fail "gives Claude a way to commit, push or merge, or to run commands nobody approved: $bad"
-[ "$review_ok" = 1 ] && pass "Claude's pull request review can't edit files or push: its token, tool rules and permission mode"
+job() { awk -v job="$1" '/^[^ ]/ { jobs = /^jobs:/ } jobs && /^  [^ ]/ { name = $1 } jobs && name == job ":"' "$workflow"; }
+permissions() { awk '/^    [^ ]/ { on = /^    permissions:/ } on { sub(/^ +(permissions:)? */, ""); if ($0 != "") print }' "$1" | LC_ALL=C sort | paste -sd , -; }
+concurrency() { awk '/^    [^ ]/ { on = /^    concurrency:/; next } on { sub(/^ +/, ""); print }' "$1" | paste -sd , -; }
+line() { grep -nF -e "$2" "$1" | head -n 1 | cut -d : -f 1; }
+needs() { grep -qxF -e "$2" "$1" || broken "$3"; }
 
+for name in block review comment; do
+	job "$name" >"$tmp/$name"
+	[ -s "$tmp/$name" ] || broken "needs a job named $name"
+done
+
+[ "$(awk '/^[^ ]/ { on = /^on:/ } on && NF { print }' "$workflow")" = "$(printf 'on:\n  issue_comment:\n    types: [created]')" ] ||
+	broken "only a new comment may start it: on: must hold issue_comment with types: [created] and nothing else"
+needs "$tmp/block" "    if: github.event.issue.pull_request && github.event.comment.user.login == 'bezmoradi' && startsWith(github.event.comment.body, '@claude review')" \
+	"the block job's if must ask for a pull request, the owner and @claude review"
+needs "$tmp/review" '    needs: block' "the review job must wait for the block, which is also what keeps it from starting on anyone else's comment"
+! grep -qE '^    if:' "$tmp/review" || broken "the review job may have no if of its own, since one such as always() would run it after a skipped block"
+needs "$tmp/comment" '    needs: [block, review]' "the comment job must wait for the other two"
+needs "$tmp/comment" "    if: always() && needs.block.result != 'skipped'" "the comment job must run after every request that the block job took, and only then"
+needs "$tmp/comment" "        if: needs.review.result == 'success' && needs.review.outputs.verdict == 'pass'" "only a finished review whose verdict is pass may open the merge"
+
+for pair in 'block:claude-review-block-${{ github.event.issue.number }}' 'review:claude-review-${{ github.run_id }}' 'comment:claude-review-comment-${{ github.run_id }}'; do
+	name=${pair%%:*}
+	[ "$(concurrency "$tmp/$name")" = "group: ${pair#*:},cancel-in-progress: false" ] ||
+		broken "the $name job's concurrency must be the group ${pair#*:} with cancel-in-progress: false, not: $(concurrency "$tmp/$name")"
+done
+
+[ "$(permissions "$tmp/review")" = 'contents: read,issues: read,pull-requests: read' ] ||
+	broken "the review job runs a branch's code, so its permissions must be exactly contents, issues and pull-requests, all read, not: $(permissions "$tmp/review")"
+for name in block comment; do
+	[ "$(permissions "$tmp/$name")" = 'pull-requests: write' ] ||
+		broken "the $name job's permissions must be exactly pull-requests: write, not: $(permissions "$tmp/$name")"
+	! grep -qE 'actions/checkout|secrets[.[]' "$tmp/$name" || broken "the $name job can write, so it may check out nothing and read no secret"
+done
+! grep -q 'id-token' "$workflow" || broken "no job may have id-token, which the action would exchange for a token that can push"
+grep -qxE ' +github_token: [$][{][{] github[.]token [}][}]' "$tmp/review" ||
+	broken "the action needs github_token: \${{ github.token }}, or it may use the Claude app's token, which can push"
+others=$(grep -oE 'secrets([.[][^ }]*)?' "$tmp/review" | grep -vxF secrets.CLAUDE_CODE_OAUTH_TOKEN | paste -sd ' ' -)
+[ -z "$others" ] || broken "the review job may read no secret but CLAUDE_CODE_OAUTH_TOKEN, not: $others"
+
+refusal=$(line "$tmp/review" '.head.repo.full_name')
+checkout=$(line "$tmp/review" 'uses: actions/checkout@')
+[ -n "$refusal" ] && [ -n "$checkout" ] && [ "$refusal" -lt "$checkout" ] && [ "$(grep -c 'uses: actions/checkout@' "$tmp/review")" = 1 ] ||
+	broken "the review job must refuse a fork's pull request before its only checkout"
+needs "$tmp/review" '          persist-credentials: false' "the checkout must not leave its token behind"
+for setting in '"enabled": true,' '"failIfUnavailable": true,' '"allowUnsandboxedCommands": false,'; do
+	needs "$tmp/review" "                $setting" "the review's sandbox needs $setting"
+done
+needs "$tmp/review" '      CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"' 'CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1" keeps the tokens out of the commands a branch can change'
+! grep -qE 'uses: actions/cache|uses: actions/setup-' "$workflow" || broken "a comment's run belongs to the default branch, so it may use no cache and no setup action, which can save one"
+needs "$tmp/review" '            --disallowedTools "Edit,NotebookEdit,Write"' "the reviewer may not edit files"
+needs "$tmp/review" '            --permission-mode default' "the reviewer's permission mode must be default"
+
+[ "$limits_ok" = 0 ] || pass "Claude's review starts only on the owner's comment, runs a branch's code beside a token that can only read, and blocks and posts from jobs that run none"
 finish

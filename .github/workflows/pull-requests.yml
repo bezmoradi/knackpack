@@ -1,0 +1,43 @@
+name: Pull requests
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: pull-requests-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  linked-issue:
+    name: Linked issue
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: read
+      pull-requests: read
+    steps:
+      - name: Look for a linked issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL_REQUEST: ${{ github.event.pull_request.node_id }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          if [ "$AUTHOR" = "dependabot[bot]" ]; then
+            echo "Dependabot's pull requests need no linked issue."
+            exit 0
+          fi
+          links=$(gh api graphql -F "id=$PULL_REQUEST" --jq '.data.node.closingIssuesReferences.nodes[].url' \
+            -f query="query(\$id: ID!) { node(id: \$id) { ... on PullRequest { closingIssuesReferences(first: 100) { nodes { url } } } } }")
+          if [ -n "$links" ]; then
+            printf 'Linked issues:\n%s\n' "$links"
+            exit 0
+          fi
+          echo '::error title=No linked issue::Link an issue to this pull request. Write "Closes #<issue number>" in its description, which runs this check again, or link one under Development in the sidebar and re-run this job.'
+          exit 1
