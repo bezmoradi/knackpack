@@ -24,7 +24,7 @@ nc_ok=1
 sh scripts/no-comments.sh >"$tmp/nc-out" 2>&1 || { fail "scripts/no-comments.sh:"; cat "$tmp/nc-out"; nc_ok=0; }
 nc_repo=$tmp/no-comments
 nc_expects() {
-	(cd "$nc_repo" && sh "$here/scripts/no-comments.sh") >"$tmp/nc-planted" 2>&1
+	(cd "$nc_repo" && sh "$here/scripts/no-comments.sh" ${3:+"$3"}) >"$tmp/nc-planted" 2>&1
 	nc_status=$?
 	[ "$nc_status" = "$1" ] && grep -qF "$2" "$tmp/nc-planted" ||
 		{ fail "scripts/no-comments.sh exited $nc_status, not $1, or didn't print \"$2\": $(head -c 300 "$tmp/nc-planted")"; nc_ok=0; }
@@ -57,7 +57,18 @@ rm "$nc_repo/b.sh" && mkdir -p "$nc_repo/.github" && printf '%s\n' 'a:' '  run: 
 nc_expects 1 '.github/b.yml:3: comment'
 rm "$nc_repo/.github/b.yml" && printf '{} // end of line\n' >"$nc_repo/b.jsonc"
 nc_expects 1 'b.jsonc:1: comment'
-rm "$nc_repo/b.jsonc" && printf 'x\n' >"$nc_repo/b.unknown"
+rm "$nc_repo/b.jsonc" && printf '%s\n' "a = '# b'" 'c = """' '# "d" \"""' '"""' >"$nc_repo/a.toml"
+nc_expects 0 'no comments in 4 files'
+printf 'a = "#" # end of line\n' >"$nc_repo/a.toml"
+nc_expects 1 'a.toml:1: comment'
+rm "$nc_repo/a.toml" && mkdir -p "$nc_repo/.githooks" && printf '%s\n' '#!/bin/sh' '# whole line' >"$nc_repo/.githooks/pre-commit"
+nc_expects 1 '.githooks/pre-commit:2: comment'
+git -C "$nc_repo" add -A && printf '#!/bin/sh\n' >"$nc_repo/.githooks/pre-commit"
+nc_expects 1 '.githooks/pre-commit:2: comment' --staged
+git -C "$nc_repo" add -A && printf '# not staged\n' >>"$nc_repo/a.sh"
+nc_expects 0 'no comments in 4 files' --staged
+rm -r "$nc_repo/.githooks" && printf '%s\n' '#!/bin/sh' >"$nc_repo/a.sh"
+printf 'x\n' >"$nc_repo/b.unknown"
 nc_expects 1 'b.unknown:0: a file type this check does not know'
 [ "$nc_ok" = 1 ] && pass "$(sed 's/^no-comments: //' "$tmp/nc-out"); the check notices each kind planted in a copy, and a file type it doesn't know"
 
