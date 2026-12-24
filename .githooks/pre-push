@@ -1,0 +1,9 @@
+#!/bin/sh
+
+checks=origin/main:scripts/prompt-audit.sh
+git rev-parse --verify --quiet "origin/main^{commit}" >/dev/null || {
+	printf 'pre-push: no origin/main to read the checks from; run git fetch\n' >&2
+	exit 2
+}
+code=$(git show "$checks") || exit 2
+exec sh -c "$code" "$checks" --hook

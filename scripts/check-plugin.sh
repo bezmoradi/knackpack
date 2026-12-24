@@ -1234,7 +1234,8 @@ for s in $shells; do
 		printf -- "---\ntype: tool_used\ntool: Skill\ninput_match: 'alpha'\narm: with-only\n---\n" >"$r/evals/trigger-alpha-starts/graders/started.md" &&
 		printf -- '---\ntags: [trigger, "quiet:knackpack:alpha"]\n---\n\nExplain alpha.\n' >"$r/evals/trigger-alpha-quiet/prompt.md" &&
 		printf -- "---\ntype: tool_used\ntool: Skill\ninput_match: 'alpha'\nmin: 0\nmax: 0\narm: both\n---\n" >"$r/evals/trigger-alpha-quiet/graders/quiet.md" &&
-		mkdir -p "$r/scripts" && cp scripts/prompt-audit.sh scripts/trigger-gate.sh scripts/no-comments.sh "$r/scripts/" &&
+		mkdir -p "$r/scripts" "$r/.githooks" && cp scripts/prompt-audit.sh scripts/trigger-gate.sh scripts/no-comments.sh "$r/scripts/" &&
+		cp .githooks/pre-push "$r/.githooks/" && printf '#!/bin/sh\n' >"$r/scripts/check-plugin.sh" &&
 		git -C "$r" init -q && git -C "$r" config user.name check && git -C "$r" config user.email check@example.com &&
 		git -C "$r" add -A && git -C "$r" commit -q -m base && git -C "$r" update-ref refs/remotes/origin/main HEAD && : >"$r.log" &&
 		b0=$(git -C "$r" rev-parse HEAD) ||
@@ -1320,11 +1321,19 @@ for s in $shells; do
 		[ "$(tgcalls "$r")" = $((n + 4)) ] || tgfail "the gate didn't pass on a kept rerun that passed, or ran something for it"
 	git -C "$r" update-ref refs/remotes/origin/main "$b0"
 	[ -z "$(git -C "$r" worktree list --porcelain | grep '^worktree ' | sed 1d)" ] || { fail "trigger-gate.sh under $s left a worktree behind"; tg_ok=0; }
-	git -C "$r" checkout -q --detach "$b0" && tgrun "$s" "$r" --install
-	h=$r/.git/hooks/pre-push
-	[ "$tgx" = 0 ] && [ -x "$h" ] && grep -q '^exec sh -c "\$c" "\$m" --hook$' "$h" && grep -q '^m=origin/main:scripts/prompt-audit\.sh$' "$h" &&
-		! grep -q 'trigger-gate' "$h" && "$s" -n "$h" ||
-		tgfail "--install didn't write a one-line pre-push hook that runs origin/main's prompt-audit.sh --hook"
+	h=$r/.githooks/pre-push old=$r/.git/hooks/pre-push
+	tghooks() { git -C "$r" config --get core.hooksPath; }
+	tgensure() {
+		(cd "$r" && "$s" scripts/prompt-audit.sh --ensure) >"$tmp/tg-out" 2>&1
+		tgx=$?
+	}
+	tgoldhook() { mkdir -p "${old%/*}" && printf '#!/bin/sh\necho "knackpack prompt-audit hook, from an older release"\n' >"$old" && chmod +x "$old"; }
+	git -C "$r" checkout -q --detach "$b0" && tgoldhook && tgrun "$s" "$r" --install
+	[ "$tgx" = 0 ] && [ "$(tghooks)" = .githooks ] && [ ! -e "$old" ] ||
+		tgfail "--install didn't set core.hooksPath to .githooks and remove knackpack's old hook"
+	git -C "$r" config core.hooksPath theirs && tgrun "$s" "$r" --install
+	[ "$tgx" = 2 ] && [ "$(tghooks)" = theirs ] || tgfail "--install replaced another core.hooksPath"
+	git -C "$r" config --unset core.hooksPath
 	pa=$r/.git/knackpack-prompt-audit
 	paplant() {
 		mkdir -p "$pa" && printf '{"structured_output":{"audit_ran":true,"report":"","findings":%s}}\n' "$2" \
@@ -1393,31 +1402,23 @@ for s in $shells; do
 	c=$(tgcommit "$r" "$b0" tgagents "$r" 100003) && paaudit "$c" KNACKPACK_AUDIT_MAX_USD=4.99
 	[ "$tgx" = 2 ] && grep -q 'estimated at up to \$5.00, .*KNACKPACK_AUDIT_MAX_USD=4.99;' "$tmp/tg-out" && [ ! -s "$r.log.audit" ] ||
 		tgfail "the audit didn't stop a file whose size-scaled cap is over KNACKPACK_AUDIT_MAX_USD"
-	git -C "$r" checkout -q --detach "$b0" && rm -f "$h"
-	(cd "$r" && "$s" scripts/prompt-audit.sh --ensure) >"$tmp/tg-out" 2>&1
-	[ $? = 0 ] && [ ! -s "$tmp/tg-out" ] && [ ! -e "$h" ] || tgfail "--ensure did something in a clone with no origin"
-	git -C "$r" remote add origin "$(printf 'https:%s' //github.com/someone-else/knackpack.git)"
-	(cd "$r" && "$s" scripts/prompt-audit.sh --ensure) >"$tmp/tg-out" 2>&1
-	[ $? = 0 ] && [ ! -s "$tmp/tg-out" ] && [ ! -e "$h" ] || tgfail "--ensure installed the hook in a fork's clone"
-	git -C "$r" remote set-url origin git@github.com:BezMoradi/knackpack.git
-	(cd "$r" && "$s" scripts/prompt-audit.sh --ensure) >"$tmp/tg-out" 2>&1
-	[ $? = 0 ] && grep -q '^knackpack: installed this clone' "$tmp/tg-out" && [ -x "$h" ] && grep -q '^exec sh -c "\$c" "\$m" --hook$' "$h" ||
-		tgfail "--ensure didn't install the hook in a clone of the canonical repository"
-	(cd "$r" && "$s" scripts/prompt-audit.sh --ensure) >"$tmp/tg-out" 2>&1
-	[ $? = 0 ] && [ ! -s "$tmp/tg-out" ] || tgfail "--ensure wasn't silent with the hook already up to date"
-	printf '#!/bin/sh\n# knackpack prompt-audit hook, from an older release\nexec sh old\n' >"$h"
-	(cd "$r" && "$s" scripts/prompt-audit.sh --ensure) >"$tmp/tg-out" 2>&1
-	[ $? = 0 ] && grep -q '^knackpack: updated this clone' "$tmp/tg-out" && grep -q '^exec sh -c "\$c" "\$m" --hook$' "$h" ||
-		tgfail "--ensure didn't bring knackpack's older hook up to date"
-	tgownstub() { sed 's/^exec sh -c "\$c" "\$m" --hook'"'"'$/exec sh scripts\/prompt-audit.sh --hook # a stub of the branch'"'"'/' scripts/prompt-audit.sh >"$r/scripts/prompt-audit.sh"; }
-	c=$(tgcommit "$r" "$b0" tgownstub) && grep -q '# a stub of the branch' "$r/scripts/prompt-audit.sh" && rm -f "$h" &&
-		(cd "$r" && "$s" scripts/prompt-audit.sh --ensure) >"$tmp/tg-out" 2>&1
-	[ $? = 0 ] && grep -q '^exec sh -c "\$c" "\$m" --hook$' "$h" && ! grep -q 'a stub of the branch' "$h" ||
-		tgfail "--ensure from a branch with a stub of its own didn't install origin/main's"
-	git -C "$r" checkout -q --detach "$b0"
-	printf '#!/bin/sh\necho theirs\n' >"$h"
-	(cd "$r" && "$s" scripts/prompt-audit.sh --ensure) >"$tmp/tg-out" 2>&1
-	[ $? = 0 ] && [ ! -s "$tmp/tg-out" ] && [ "$(sed -n 2p "$h")" = 'echo theirs' ] || tgfail "--ensure changed a pre-push hook that isn't knackpack's"
+	git -C "$r" checkout -q --detach "$b0" && tgensure
+	[ "$tgx" = 0 ] && [ ! -s "$tmp/tg-out" ] && ! tghooks >/dev/null || tgfail "--ensure did something in a clone with no origin"
+	git -C "$r" remote add origin "$(printf 'https:%s' //github.com/someone-else/knackpack.git)" && tgensure
+	[ "$tgx" = 0 ] && [ ! -s "$tmp/tg-out" ] && ! tghooks >/dev/null || tgfail "--ensure set the hooks up in a fork's clone"
+	git -C "$r" remote set-url origin git@github.com:BezMoradi/knackpack.git && printf '#!/bin/sh\necho theirs\n' >"$old" && chmod +x "$old" && tgensure
+	[ "$tgx" = 0 ] && [ ! -s "$tmp/tg-out" ] && ! tghooks >/dev/null && [ "$(sed -n 2p "$old")" = 'echo theirs' ] ||
+		tgfail "--ensure switched off a hook that isn't knackpack's"
+	rm "$old" && git -C "$r" config core.hooksPath theirs && tgensure
+	[ "$tgx" = 0 ] && [ ! -s "$tmp/tg-out" ] && [ "$(tghooks)" = theirs ] || tgfail "--ensure replaced another core.hooksPath"
+	git -C "$r" config --unset core.hooksPath && tgoldhook && tgensure
+	[ "$tgx" = 0 ] && grep -q '^knackpack: this clone now runs the Git hooks in .githooks' "$tmp/tg-out" && [ "$(tghooks)" = .githooks ] && [ ! -e "$old" ] ||
+		tgfail "--ensure didn't set the hooks up in a clone of the canonical repository, in place of knackpack's old hook"
+	tgensure
+	[ "$tgx" = 0 ] && [ ! -s "$tmp/tg-out" ] || tgfail "--ensure wasn't silent with the hooks already set up"
+	sed 's/^hooks=.*/hooks=branch/' scripts/prompt-audit.sh >"$tmp/tg-branch.sh"
+	git -C "$r" config --unset core.hooksPath && (cd "$r" && "$s" "$tmp/tg-branch.sh" --ensure) >"$tmp/tg-out" 2>&1
+	[ $? = 0 ] && [ "$(tghooks)" = .githooks ] || tgfail "--ensure from a branch with a copy of its own didn't follow origin/main's"
 	(cd "$tmp" && "$s" "$here/scripts/prompt-audit.sh" --ensure) >"$tmp/tg-out" 2>&1
 	[ $? = 0 ] && [ ! -s "$tmp/tg-out" ] || tgfail "--ensure wasn't silent outside a git repository"
 	[ ! -s "$r.log.tmp" ] || while read -r d; do case $d in /tmp/e-*) [ ! -d "$d" ] || { chmod -R u+rwx "$d"; rm -rf "$d"; } ;; esac; done <"$r.log.tmp"
