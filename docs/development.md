@@ -132,6 +132,24 @@ One zizmor warning, `dangerous-triggers`, is switched off for two files, in `.gi
 
 The warning stays on for every other file.
 
+GitHub also blocks `pull_request_target` by default in a public repository. An Actions policy of this repository, "Workflow guard may run on pull_request_target", allows it for `workflow-guard.yml` only. Without the policy, the guard ends as a startup failure with no job, its required check never reports, and nothing can merge. `gh api repos/bezmoradi/knackpack/actions/policies` lists the policies, and the maintainer creates this one with:
+
+```sh
+gh api --method POST repos/bezmoradi/knackpack/actions/policies --input - <<'EOF'
+{
+  "name": "Workflow guard may run on pull_request_target",
+  "target": "actions",
+  "enforcement": "active",
+  "conditions": {
+    "workflow_path": { "include": [".github/workflows/workflow-guard.yml"], "exclude": [] }
+  },
+  "rules": [
+    { "type": "restrict_action_events", "parameters": { "allowed_events": ["pull_request_target"] } }
+  ]
+}
+EOF
+```
+
 ## What a merge needs
 
 The ruleset in [`.github/rulesets/main.json`](../.github/rulesets/main.json) requires four checks on `main`, a branch that is up to date and a squash merge. It lists no bypass actors, so it binds admins too, though an admin can still change it. After a change to the file, the maintainer applies it with `gh api --method PUT repos/bezmoradi/knackpack/rulesets/<id> --input .github/rulesets/main.json`.
