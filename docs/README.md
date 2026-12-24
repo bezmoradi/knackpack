@@ -1,6 +1,6 @@
 # Documentation
 
-Every page under `docs/`. The [README](../README.md) says what knackpack is and how to install it; these pages hold the rest. `scripts/check.sh` fails when a page here isn't linked from this list.
+Every page under `docs/`. The [README](../README.md) says what knackpack is and how to install it; these pages hold the rest. `scripts/check-docs.sh` fails when a page here isn't linked from this list.
 
 ## Using knackpack
 

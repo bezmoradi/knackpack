@@ -10,25 +10,29 @@ knackpack/
 │   ├── marketplace.json   # makes the repo installable as a marketplace
 │   └── plugin.json        # the plugin's name, version and metadata
 ├── .github/
-│   ├── dependabot.yml     # weekly updates of the pinned actions and linters
-│   ├── linters/           # the linter versions CI installs, and markdownlint's rules
-│   ├── zizmor.yml         # turns off zizmor's two audits that ask for comments
+│   ├── claude-review.md   # how Claude reviews a pull request here
+│   ├── dependabot.yml     # weekly updates of the pinned actions
+│   ├── zizmor.yml         # turns off two audits that ask for comments, and one for two workflows
 │   ├── rulesets/main.json # what main requires before a merge
 │   └── workflows/
-│       ├── check.yml              # runs scripts/check.sh on Linux and macOS
-│       ├── claude-code-review.yml # Claude's review of each pull request, and its approval check
-│       └── claude.yml             # answers @claude in new issues and pull request reviews
+│       ├── ci.yml                 # Static checks and Plugin
+│       ├── claude-code-review.yml # Claude's review of a pull request, when the maintainer asks
+│       ├── pull-requests.yml      # Linked issue
+│       └── workflow-guard.yml     # asks for the maintainer's label on a change to the checks
+├── .githooks/             # what git runs before a commit and before a push
 ├── agents/                # one Markdown file per agent
 ├── evals/                 # behavior evals for claude plugin eval
 ├── hooks/                 # hooks.json and the scripts for Track intent and the turn check, the challenge rules, the context warning, the compaction focus, the update notice and the reply check
 ├── scripts/
-│   ├── check.sh           # the checks to run before publishing
+│   ├── check-*.sh         # one check each, named for what it covers
 │   ├── commit-docs.sh     # commits a brief or plan when KNACKPACK_DOCS=repo asks for it
 │   ├── eval-picker.sh     # prints the eval commands that cover a change
+│   ├── lint.sh            # one static check by name, with the linters' versions
 │   ├── no-comments.sh     # fails on a comment or a lint suppression in any file
 │   ├── prompt-audit.sh    # audits changed skills and agents with /doctor prompt-audit before a push
 │   ├── review-protocol.md # the one source of the agents' shared review protocol
-│   └── sync-protocol.sh   # copies that source into every agent
+│   ├── sync-protocol.sh   # copies that source into every agent
+│   └── verify.sh          # runs every check, before publishing
 └── skills/                # one folder per skill, each with a SKILL.md
 ```
 
@@ -53,7 +57,7 @@ All nineteen agent files end with the same "Review protocol" section, copied fro
 sh knackpack/scripts/sync-protocol.sh
 ```
 
-To have Claude Code's `/doctor prompt-audit` (2.1.283 or later) check every skill, agent, `.claude/CLAUDE.md` and `scripts/review-protocol.md` you change before it's pushed, install the audit as your clone's pre-push hook. The script needs jq and a signed-in `claude`:
+To have Claude Code's `/doctor prompt-audit` (2.1.283 or later) check every skill, agent, `.claude/CLAUDE.md` and `scripts/review-protocol.md` you change before it's pushed, turn on the Git hooks in `.githooks/`. The audit needs jq and a signed-in `claude`:
 
 ```text
 sh knackpack/scripts/prompt-audit.sh --install
@@ -61,11 +65,15 @@ sh knackpack/scripts/prompt-audit.sh --install
 
 It audits each changed file as committed, one headless run each, up to four at a time, on your account and a minute or two per run. Each run is capped by the file's size, at $0.05 per 1,000 bytes, from $2 to $8, and the audit prints each cap and their sum before it starts. An agent whose only change is in its copy of the review protocol is skipped. A finding the audit rates high-confidence stops the push and is printed with the path of the full report; lower-confidence findings are only reported. A file version's result is kept in `.git/knackpack-prompt-audit/` and isn't audited again, so pushing it again is free and gives the same answer. To accept findings you've read and judged wrong or intended, run `sh knackpack/scripts/prompt-audit.sh --accept <path>`; `git push --no-verify` skips the check. A run that can't finish, because `claude` is missing, the claude-api skill is off or its cap runs out, stops the push too; `KNACKPACK_AUDIT_BUDGET` sets one cap for every file instead, and Claude Code checks a cap between turns, so a run can pass it by one turn's cost. When the caps of the files to audit add up to more than `KNACKPACK_AUDIT_MAX_USD` (default $12, as much as six small files), the push stops before anything is spent, with the estimate; `KNACKPACK_AUDIT_MAX_FILES` is no longer read. git connects to the remote before it runs the hook, so a long audit can outlast that connection, and the push then fails after the audit passed, with a message such as "Connection closed by remote host": push again, which reuses the saved results, so it costs nothing and doesn't wait. CI never runs it, since it calls the model.
 
-The same hook first runs `scripts/no-comments.sh` on each pushed commit, which costs nothing and stops the push at a comment, a lint suppression or a file type it can't read. `sh knackpack/scripts/prompt-audit.sh --install` is the only setup it needs, and `sh scripts/no-comments.sh`, run inside the clone, checks the working tree by hand.
+The same hook first runs `scripts/no-comments.sh` on each pushed commit, which costs nothing and stops the push at a comment, a lint suppression or a file type it can't read. `.githooks/pre-commit` does the same for the staged files before each commit, and also refuses a test file or a `testdata` folder outside `evals/`. `sh scripts/no-comments.sh`, run inside the clone, checks the working tree by hand.
+
+No GitHub job runs on macOS. On a Mac the push therefore also runs `scripts/check-plugin.sh` on each pushed commit, in a temporary worktree and before anything that costs money, and stops when it fails. A commit that passed isn't checked again. Write in the pull request whether the run on a Mac passed, or that nobody ran it on one.
+
+`--install` is `git config core.hooksPath .githooks`, with two additions: it removes the hook that an older knackpack wrote into the git folder, and it stops when that setting would switch off a hook of your own. A branch from before `.githooks/` existed has no hooks to run, so merge `main` into it before you push.
 
 When the audit passes, the hook also runs `scripts/trigger-gate.sh`, which costs nothing unless the push changes the description of an existing skill or agent that Claude may start. It then runs that component's `trigger` cases from `origin/main` on the merge base and on your commit, and stops the push if the component starts less often where it should, or more where it shouldn't, or no case measures it. `KNACKPACK_TRIGGER_BUDGET` caps the spend per commit (default: 5 dollars), results are kept like the audit's, with each run's `trace.jsonl` beside them so a block can be read later, and `sh knackpack/scripts/trigger-gate.sh --accept <component>` accepts a verdict you've read. For a second look at a block one run may have tipped, `--rerun <component> <N>` runs only that component's cases N more times on each side, at each run's cost, and pools them with the kept runs under the same strict comparison; the push uses a kept rerun but never starts one, and a pooled result that still drops still blocks. Since the push uses what it keeps, run it from `origin/main`'s copy, as below: `c=$(git show origin/main:scripts/trigger-gate.sh) && sh -c "$c" trigger-gate.sh --rerun <component> <N>`.
 
-The hook runs `origin/main`'s copy of `prompt-audit.sh --hook`, read with `git show`, and that runs `origin/main`'s `trigger-gate.sh`, so a branch that edits or deletes either script is still judged by main's, and a check merged into `--hook` reaches the hook once you fetch, with no reinstall; in a clone of this repository Claude Code installs the hook at session start, from `origin/main`'s copy too. Without `origin/main` the hook stops the push. Like the other scripts, it's a check for an agent that follows the rules, not a security boundary. Run by hand, the scripts are your checkout's copies, which is fine for trying a change to them. To run ahead of a push what the push will run, and save results it reuses, so a long audit can't outlast the push's connection, run `origin/main`'s copies in the clone, in the background, with the same `KNACKPACK_TRIGGER_RUNS` as the push:
+The hook runs `origin/main`'s copy of `prompt-audit.sh --hook`, read with `git show`, and that runs `origin/main`'s `trigger-gate.sh`, so a branch that edits or deletes either script is still judged by main's, and a check merged into `--hook` reaches the hook once you fetch. In a clone of this repository Claude Code turns the hooks on at session start. Without `origin/main` the hook stops the push. Like the other scripts, it's a check for an agent that follows the rules, not a security boundary. Run by hand, the scripts are your checkout's copies, which is fine for trying a change to them. To run ahead of a push what the push will run, and save results it reuses, so a long audit can't outlast the push's connection, run `origin/main`'s copies in the clone, in the background, with the same `KNACKPACK_TRIGGER_RUNS` as the push:
 
 ```text
 git fetch origin
@@ -73,31 +81,68 @@ c=$(git show origin/main:scripts/prompt-audit.sh) && sh -c "$c" prompt-audit.sh 
 c=$(git show origin/main:scripts/trigger-gate.sh) && sh -c "$c" trigger-gate.sh HEAD
 ```
 
-Before committing, run the checks; CI also runs them on Linux and macOS for every pull request and push to `main`, and weekly. The script needs jq. It runs `claude plugin validate`, where only the missing-icon warning is expected, and checks the rules in [`.claude/CLAUDE.md`](../.claude/CLAUDE.md) that a script can check, including that the version changed since the last release unless only files under `.github/` did; each skill against the [Agent Skills](https://agentskills.io/specification) format's name and length rules, which validation doesn't check; that no agent or skill names a file that only one eval fixture writes, which would teach it that case; that the eval table in `.claude/CLAUDE.md` and the eval commands below list the same tags, options and grants; every file git tracks or would add for comments and lint suppressions, with `scripts/no-comments.sh`; and the files outside `evals/` for merge-conflict markers and CRLF line endings. It prints one line per check and exits 1 if any fails:
+Before you open a pull request, commit and run every check. CI runs the same scripts for each pull request and push to `main`, and weekly:
 
 ```text
-sh knackpack/scripts/check.sh
+sh knackpack/scripts/verify.sh
 ```
 
-While iterating, `sh knackpack/scripts/check.sh --fast` runs only the checks that read the files, in about two minutes instead of six: it skips the tests that run the hooks and scripts under each shell, the check for eval fixtures' file names and the linters, and prints a `skip` line naming them. Its exit status covers only what it ran, so run the full check before you push; CI always runs it in full.
+It goes on after a failure and prints one line for each check, named as in CI: `PASS`, `FAIL` with the command that repeats it, or `NOT RUN` with what's missing. It exits 0 only when every check ran and passed. It needs Docker, `jq`, `curl`, `dash` and `claude`, and one check reads commits, so it doesn't run while the checkout has uncommitted changes. While iterating, run one check's script:
 
-It also runs seven linters on the files outside `evals/`, whose fixtures hold the defects their cases are about: [ShellCheck](https://www.shellcheck.net) on the scripts, read as POSIX sh; [actionlint](https://github.com/rhysd/actionlint) and [zizmor](https://docs.zizmor.sh) on the workflows and Dependabot's configuration; [codespell](https://github.com/codespell-project/codespell) for misspellings; [markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2) with the rules in `.github/linters/markdownlint-cli2.jsonc`; [lychee](https://lychee.cli.rs) for links that answer with an error such as 404 or whose host can't be reached, and for anchors that don't exist, while a rate limit, server error or timeout passes; and [gitleaks](https://github.com/gitleaks/gitleaks) for secrets. It lists a linter that isn't installed as skipped, and `KNACKPACK_LINTERS=off` skips them all. CI's Linux job installs the versions pinned in `.github/linters`, checking each download against a pinned hash, and fails when one is missing. Dependabot updates those pins, except the three release archives in `install.sh`, which need updating by hand. On macOS, Homebrew has all seven, though its versions can differ from CI's:
+| Check | Command | What it reads |
+| --- | --- | --- |
+| `No test files or testdata` | `sh scripts/lint.sh tests` | file names outside `evals/` |
+| `Files` | `sh scripts/check-files.sh` | conflict markers, CRLF line endings, unusual characters in a path, names that differ only in case, large files, email addresses and what mustn't be at the root |
+| `Spelling` | `sh scripts/lint.sh spelling` | [typos](https://github.com/crate-ci/typos), with `.typos.toml` |
+| `actionlint`, `zizmor` | `sh scripts/lint.sh actionlint`, `sh scripts/lint.sh zizmor` | the workflows, with [actionlint](https://github.com/rhysd/actionlint) and [zizmor](https://docs.zizmor.sh) |
+| `Shell` | `sh scripts/lint.sh shell` | the scripts and hooks as POSIX `sh`, with [ShellCheck](https://www.shellcheck.net) |
+| `Markdown` | `sh scripts/lint.sh markdown` | [markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2), with `.markdownlint-cli2.jsonc` |
+| `Links` | `sh scripts/lint.sh links` | [lychee](https://lychee.cli.rs): links that answer with an error such as 404, hosts that can't be reached and missing anchors. A rate limit, a server error or a timeout passes |
+| `Secrets in the whole history` | `sh scripts/lint.sh secrets` | every commit, with [gitleaks](https://github.com/gitleaks/gitleaks) and `.gitleaks.toml` |
+| `No comments` | `sh scripts/no-comments.sh` | every file git tracks or would add |
+| `Required checks` | `sh scripts/check-required.sh` | that the ruleset requires each job that runs on a pull request, and that none can be skipped |
+| `Agents and skills` | `sh scripts/check-agents.sh` | frontmatter, sizes, the catalog, the [Agent Skills](https://agentskills.io/specification) format and the eval cases' files |
+| `Documentation tables` | `sh scripts/check-docs.sh` | the lists of pages, settings and eval commands |
+| `Version and changelog` | `sh scripts/check-version.sh` | the version against `origin/main`'s, the changelog's headings and the counts in the documents |
+| `Review limits` | `sh scripts/check-review.sh` | what may start Claude's review, and what its two jobs may do |
+| `Plugin` | `sh scripts/check-plugin.sh` | `claude plugin validate`, where only the missing-icon warning is expected, and the hooks and scripts under `dash`, `sh` and `bash` |
 
-```text
-brew install shellcheck actionlint zizmor codespell markdownlint-cli2 lychee gitleaks
-```
+The linters read nothing under `evals/`, whose fixtures hold the defects their cases are about. `scripts/lint.sh` holds their versions, which are the same on your machine and in CI.
 
-With `GITHUB_TOKEN` set to a GitHub token, such as the output of `gh auth token`, lychee gets GitHub's higher rate limit, and zizmor also runs its online audits, which check each pinned commit against its action's repository and GitHub's advisories.
+Set `GITHUB_TOKEN` to a GitHub token, such as the output of `gh auth token`, and lychee gets GitHub's higher rate limit. Set `GH_TOKEN` to it too, and zizmor also runs its online audits, which check each pinned commit against its action's repository and GitHub's advisories.
 
-Every pull request also gets a review from Claude. On each push, `.github/workflows/claude-code-review.yml` runs Claude Code with the repository's `CLAUDE_CODE_OAUTH_TOKEN` secret, which Claude Code's `/install-github-app` sets up, so reviews count against that account's usage. Runs Dependabot starts get only Dependabot secrets, so its pull requests need the token saved there too, with `gh secret set CLAUDE_CODE_OAUTH_TOKEN --app dependabot`. GitHub doesn't show a saved secret's value, so if you don't have the token, create one with `claude setup-token` and save it for Actions as well, with the same command without `--app`. Claude reads the diff, holds it to `.claude/CLAUDE.md` as it is on the base branch and returns a verdict, and the workflow keeps one summary comment on the pull request up to date. Claude only reviews: it comments, and never edits files, commits or pushes. Every problem it finds in the change blocks the merge, however minor, such as a typo or a doc the change didn't update, and Claude comments on the lines involved. A risk only merging can settle doesn't block when the description states it, and a doubt about how GitHub, Claude Code or another product behaves, which Claude can't check, blocks only as a request for evidence in the pull request, such as a link to the documentation. The `Claude approval` job passes when the verdict is approve and nothing blocks, or when the pull request has the `skip-claude-approval` label, which a maintainer adds to merge over the review's findings; after adding it, re-run only the failed `Claude approval` job (`gh run rerun <run-id> --failed`), since the job reads the labels when it runs. The ruleset in [`.github/rulesets/main.json`](../.github/rulesets/main.json) requires that check and `Claude review` on `main`, with both `check` jobs, a branch up to date with `main`, and a squash merge. It lists no bypass actors, so its rules bind admins too, though an admin can still change or turn it off. Apply it with `gh api --method POST repos/bezmoradi/knackpack/rulesets --input knackpack/.github/rulesets/main.json`, or change the existing one with `--method PUT` on `rulesets/<id>`.
+## Claude's review
 
-The required checks are a review signal, not a security boundary, and an approval doesn't show that a change is safe. Each check runs code from the pull request itself: a `pull_request` run uses the pull request's own copy of the workflows, the `check` jobs run its own `scripts/check.sh`, and the Linux one also runs its `.github/linters/install.sh`. So a pull request that changes anything under `.github/` or `scripts/check.sh`, a fork's included, can make the required checks pass when they should fail. Count such a pull request as unreviewed, whatever its checks show, and read it yourself before you merge.
+Claude reviews a pull request only when the maintainer asks, with a new comment on it that starts with `@claude review`. The rest of the comment is context for the review. An edited comment, one on an issue and anyone else's start nothing, and a later push needs a new comment. `.github/workflows/claude-code-review.yml` then runs Claude Code on the pull request's latest commit, with the instructions in [`.github/claude-review.md`](../.github/claude-review.md) as they are on `main`. It uses the repository's `CLAUDE_CODE_OAUTH_TOKEN` secret, so a review counts against that account's usage.
 
-Drafts aren't reviewed, and pull requests from forks can't be, because GitHub gives them no secrets, so their `Claude approval` fails unless they change the workflows. We close pull requests from outside the project without reviewing them, as [CONTRIBUTING.md](../CONTRIBUTING.md) says.
+Three jobs run one after the other:
 
-After a review fails or times out, re-run all the workflow's jobs. Editing the description doesn't start a review either, so after you answer a blocker there, such as with a link the review asked for, re-run them too.
+1. `Claude review block` posts a review on GitHub that requests changes, which stops the merge while Claude works. Then it dismisses the workflow's own earlier blocks, and nobody else's reviews.
+2. `Claude review` runs Claude and reads the verdict from the last line of its reply. The job fails when that line isn't exactly `Verdict: block`, `Verdict: unsure` or `Verdict: pass`.
+3. `Claude review comment` posts the report as an ordinary comment, with the commit, the minutes and the cost. After `Verdict: pass` it dismisses this run's block, unless newer commits exist.
 
-Mentioning `@claude` in a pull request review, in a review comment on a line of code, or in the title or body of an issue you open or assign runs `.github/workflows/claude.yml`, which answers there and can push a branch. An ordinary comment on an issue or pull request doesn't: GitHub runs that trigger with the repository's secrets for anyone who comments, and zizmor reports it whatever the workflow does. Its prompt takes comments, reviews and review comments only from `bezmoradi`, the maintainer, through the action's `include_comments_by_actor` input, which also leaves out bots' comments, such as Claude's own earlier replies and the review workflow's comments. The input filters nothing else: the title and body of the issue or pull request reach Claude whoever wrote them, and on a pull request Claude works in its branch, so mention `@claude` only on an issue or pull request whose title, body and changes you trust.
+So after `Verdict: block`, `Verdict: unsure`, a failed run or a pass for an older commit, the merge stays blocked until a review of the latest commit passes or the maintainer dismisses the block by hand. A push after a pass isn't blocked until the maintainer asks again. Without a review nothing is blocked, and no other check waits for one.
+
+A pull request from a fork is refused before its code is checked out, because a review runs that code. We close pull requests from outside the project anyway, as [CONTRIBUTING.md](../CONTRIBUTING.md) says.
+
+One zizmor warning, `dangerous-triggers`, is switched off for two files, in `.github/zizmor.yml`. It warns about a workflow's trigger, whatever the workflow does with it:
+
+- `claude-code-review.yml` needs `issue_comment`, so that a comment can start a review. That is dangerous when anyone's comment can start a run. Here only the owner's can, a fork's pull request is refused before its code is checked out, and the job that runs a branch's code has a token that can only read.
+- `workflow-guard.yml` needs `pull_request_target`, so that a pull request can't edit the guard that judges it. That is dangerous when a workflow runs the pull request's code. The guard runs none: it reads the list of changed files and the labels.
+
+The warning stays on for every other file.
+
+## What a merge needs
+
+The ruleset in [`.github/rulesets/main.json`](../.github/rulesets/main.json) requires four checks on `main`, a branch that is up to date and a squash merge. It lists no bypass actors, so it binds admins too, though an admin can still change it. After a change to the file, the maintainer applies it with `gh api --method PUT repos/bezmoradi/knackpack/rulesets/<id> --input .github/rulesets/main.json`.
+
+- `Static checks` and `Plugin` run the scripts above.
+- `Linked issue` asks for an issue that the pull request closes: write `Closes #<number>` in the description. Dependabot's pull requests need none.
+- `Workflow guard` asks for the label `review-override` when a pull request changes what checks it: anything under `.github/`, `.githooks/` or `scripts/`, `.claude/settings.json`, or a file that sets a linter up, in any folder. The maintainer reads the change and adds the label after the last push; the next push needs it again. Only the maintainer adds it. Every pull request from Dependabot changes `.github/`, so each one needs it.
+
+The checks are a signal, not a security boundary: a pull request runs its own copy of the workflows and scripts, except for `Workflow guard`, which runs from `main`. That's why such a change needs the maintainer's eyes, whatever the other checks show.
+
+## Evals
 
 Behavior evals in `evals/` run the plugin on small, realistic tasks with [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals), once with the plugin and once without it, and score each run. What each case checks, and what the runs so far showed, is in [`docs/evals.md`](evals.md).
 
@@ -177,8 +222,8 @@ jq -r '.cases[] | .name as $c | [.arms | to_entries[] | .key as $a | .value[].gr
 
 `--scaffold` runs each case's setup script, which builds a small git repository in the run's temporary folder, and a reviewer case can take up to 40 minutes. Claude Code refuses to grant Bash to an eval on a machine whose SSH or cloud credential config uses a shell expansion it can't resolve, such as a `ProxyCommand` built with `$(…)`; there, leave out `--allow-tools Bash`, and the reviewer reads the files without git.
 
-Validation doesn't catch a misspelled frontmatter key such as `omitClaudeMD`, and Claude Code silently ignores a key it doesn't recognize, so the check script fails on any key outside the documented lists it holds; when you use a key Claude Code documents later, add it there. To confirm that Claude Code applies a key, on Claude Code 2.1.296 or later, start a session with `claude --debug --plugin-dir ./knackpack` and search its debug log in `~/.claude/debug/` for `does not recognize or apply`.
+Validation doesn't catch a misspelled frontmatter key such as `omitClaudeMD`, and Claude Code silently ignores a key it doesn't recognize, so `scripts/check-agents.sh` fails on any key outside the documented lists it holds; when you use a key Claude Code documents later, add it there. To confirm that Claude Code applies a key, on Claude Code 2.1.296 or later, start a session with `claude --debug --plugin-dir ./knackpack` and search its debug log in `~/.claude/debug/` for `does not recognize or apply`.
 
 Installed copies only update when `version` in `.claude-plugin/plugin.json` changes, so bump it whenever you publish changes. A change only under `.github/`, such as Dependabot's, changes nothing the plugin does and needs no bump.
 
-Branches that will be combined into one pull request before it opens would conflict in `plugin.json`, `CHANGELOG.md` and the counts in the README and `docs/` at every merge, so each adds a change note, `.changes/<branch>.md`, with its changelog lines and whether it's a minor or patch change, and is checked with `sh knackpack/scripts/check.sh --notes-branch`, which skips the version and count checks with a `skip` line, still fails if the branch writes a changelog entry of its own, and requires a note. Combining them folds the notes into one entry, bumps the version once, recounts and deletes `.changes/`; the default check, which CI runs, fails while any note is left, since every file at the root ships.
+Branches that will be combined into one pull request before it opens would conflict in `plugin.json`, `CHANGELOG.md` and the counts in the README and `docs/` at every merge, so each adds a change note, `.changes/<branch>.md`, with its changelog lines and whether it's a minor or patch change, and is checked with `sh knackpack/scripts/verify.sh --notes-branch`, which skips the version and count checks with a `skip` line, still fails if the branch writes a changelog entry of its own, and requires a note. Combining them folds the notes into one entry, bumps the version once, recounts and deletes `.changes/`; the default check, which CI runs, fails while any note is left, since every file at the root ships.
