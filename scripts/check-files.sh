@@ -23,6 +23,8 @@ bad=$(git -c core.quotePath=false ls-files | tr '[:upper:]' '[:lower:]' | sort |
 bad=$(git ls-files -z --cached --others --exclude-standard | xargs -0 wc -c 2>/dev/null |
 	awk '{ size = $1; sub(/^ *[0-9]+ /, "") } $0 != "total" && size > 524288' | tr '\n' ' ')
 [ -z "$bad" ] || { fail "files over 512 KiB: $bad"; files_ok=0; }
-[ "$files_ok" = 1 ] && pass "no conflict markers, CRLF line endings, names differing only in case or files over 512 KiB"
+bad=$(git ls-files -z | tr '\n\0' '?\n' | LC_ALL=C grep -E '[^A-Za-z0-9._/-]|^-' | tr '\n' ' ')
+[ -z "$bad" ] || { fail "a linter could misread these paths; use only letters, digits, dots, hyphens, underscores and slashes, and no hyphen at the start: $bad"; files_ok=0; }
+[ "$files_ok" = 1 ] && pass "no conflict markers, CRLF line endings, unusual paths, names differing only in case or files over 512 KiB"
 
 finish
