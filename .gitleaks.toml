@@ -1,0 +1,8 @@
+title = "knackpack"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Eval fixtures hold made-up secrets on purpose"
+paths = ['''^evals/''']

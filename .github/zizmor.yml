@@ -1,4 +1,8 @@
 rules:
+  dangerous-triggers:
+    ignore:
+      - claude-code-review.yml
+      - workflow-guard.yml
   undocumented-permissions:
     disable: true
   ref-version-mismatch:

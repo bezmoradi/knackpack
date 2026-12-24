@@ -31,10 +31,10 @@
         "strict_required_status_checks_policy": true,
         "do_not_enforce_on_create": false,
         "required_status_checks": [
-          { "context": "check (ubuntu-latest)", "integration_id": 15368 },
-          { "context": "check (macos-latest)", "integration_id": 15368 },
-          { "context": "Claude approval", "integration_id": 15368 },
-          { "context": "Claude review", "integration_id": 15368 }
+          { "context": "Static checks", "integration_id": 15368 },
+          { "context": "Plugin", "integration_id": 15368 },
+          { "context": "Linked issue", "integration_id": 15368 },
+          { "context": "Workflow guard", "integration_id": 15368 }
         ]
       }
     }

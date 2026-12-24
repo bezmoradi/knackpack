@@ -1,0 +1,8 @@
+#!/bin/sh
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+failed=0
+sh scripts/no-comments.sh --staged || failed=1
+sh scripts/lint.sh tests --staged || failed=1
+[ "$failed" = 0 ] || printf 'pre-commit: nothing was committed\n' >&2
+exit "$failed"

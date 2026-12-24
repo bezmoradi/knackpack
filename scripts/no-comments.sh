@@ -1,6 +1,6 @@
 #!/bin/sh
 usage() {
-	printf 'usage: sh scripts/no-comments.sh [<commit>]\n' >&2
+	printf 'usage: sh scripts/no-comments.sh [<commit> | --staged]\n' >&2
 	exit 2
 }
 fail() {
@@ -8,7 +8,7 @@ fail() {
 	exit 2
 }
 [ "$#" -le 1 ] || usage
-case ${1-} in -*) usage ;; esac
+case ${1-} in --staged) ;; -*) usage ;; esac
 top=$(git rev-parse --show-toplevel 2>/dev/null) || fail "not inside a git repository"
 cd "$top" || fail "can't enter $top"
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/knackpack-no-comments.XXXXXX") || fail "can't make a temporary folder"
@@ -16,10 +16,14 @@ trap 'rm -rf "$tmp"' EXIT
 trap 'exit 2' INT TERM HUP
 
 if [ "$#" = 1 ]; then
-	commit=$(git rev-parse --verify --quiet "$1^{commit}") || fail "no commit $1"
-	mkdir "$tmp/tree" && git archive --output="$tmp/tree.tar" "$commit" && tar -xf "$tmp/tree.tar" -C "$tmp/tree" ||
+	if [ "$1" = --staged ]; then
+		tree=$(git write-tree) || fail "can't read the staged files"
+	else
+		tree=$(git rev-parse --verify --quiet "$1^{commit}") || fail "no commit $1"
+	fi
+	mkdir "$tmp/tree" && GIT_INDEX_FILE=$tmp/index git read-tree "$tree" && GIT_INDEX_FILE=$tmp/index git checkout-index --all --prefix="$tmp/tree/" ||
 		fail "can't read the files of $1"
-	git -c core.quotePath=false ls-tree -r --name-only "$commit" >"$tmp/files" || fail "can't list the files of $1"
+	git -c core.quotePath=false ls-tree -r --name-only "$tree" >"$tmp/files" || fail "can't list the files of $1"
 	cd "$tmp/tree" || fail "can't enter $tmp/tree"
 else
 	git -c core.quotePath=false ls-files --cached --others --exclude-standard >"$tmp/listed" &&
@@ -316,11 +320,26 @@ function json_line(s,  c, two) {
 	}
 }
 
+function toml_line(s,  c, three) {
+	while (s != "") {
+		c = substr(s, 1, 1); three = substr(s, 1, 3)
+		if (toml_open != "") {
+			if (c == "\\" && substr(toml_open, 1, 1) == "\"") { s = substr(s, 3); continue }
+			if (substr(s, 1, length(toml_open)) == toml_open) { s = substr(s, length(toml_open) + 1); toml_open = ""; continue }
+		}
+		else if (c == "#") { comment(); return }
+		else if (three == "\"\"\"" || three == "\047\047\047") { toml_open = three; s = substr(s, 4); continue }
+		else if (c == "\"" || c == "\047") toml_open = c
+		s = substr(s, 2)
+	}
+}
+
 function kind_of(path,  name) {
 	name = path; sub(/^.*\//, "", name)
 	if (name == "LICENSE" || name ~ /[.]md$/) return "prose"
 	if (name == ".gitignore") return "ignore"
-	if (name ~ /[.]sh$/) return "shell"
+	if (name ~ /[.]sh$/ || path ~ /^[.]githooks\/[^.\/]+$/) return "shell"
+	if (name ~ /[.]toml$/) return "toml"
 	if (name ~ /[.]awk$/) return "awk"
 	if (name ~ /[.]ya?ml$/) return "yaml"
 	if (name ~ /[.]json[cl]?$/) return "json"
@@ -332,13 +351,14 @@ function read_file(type,  line, status) {
 	if (type == "shell") shell_start()
 	else if (type == "awk") awk_start()
 	else if (type == "yaml") yaml_start()
-	json_open = ""
+	json_open = ""; toml_open = ""
 	while ((status = (getline line < file)) > 0) {
 		line_no++
 		if (type == "shell") { if (line_no > 1 || line !~ /^#!/) shell_line(line) }
 		else if (type == "awk") awk_line(line)
 		else if (type == "yaml") yaml_line(line)
 		else if (type == "json") json_line(line)
+		else if (type == "toml") toml_line(line)
 		else if (type == "ignore") { if (line ~ /^#/) comment() }
 		else if (type == "text") { if (line ~ /(^|[ \t])#/) comment() }
 	}

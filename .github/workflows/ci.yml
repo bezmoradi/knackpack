@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  static:
+    name: Static checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: No test files or testdata
+        if: ${{ !cancelled() }}
+        run: sh scripts/lint.sh tests
+      - name: Files
+        if: ${{ !cancelled() }}
+        run: sh scripts/check-files.sh
+      - name: Spelling
+        if: ${{ !cancelled() }}
+        run: sh scripts/lint.sh spelling
+      - name: actionlint
+        if: ${{ !cancelled() }}
+        run: sh scripts/lint.sh actionlint
+      - name: zizmor
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh scripts/lint.sh zizmor
+      - name: Shell
+        if: ${{ !cancelled() }}
+        run: sh scripts/lint.sh shell
+      - name: Markdown
+        if: ${{ !cancelled() }}
+        run: sh scripts/lint.sh markdown
+      - name: Links
+        if: ${{ !cancelled() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: sh scripts/lint.sh links
+      - name: Secrets in the whole history
+        if: ${{ !cancelled() }}
+        run: sh scripts/lint.sh secrets
+      - name: No comments
+        if: ${{ !cancelled() }}
+        run: sh scripts/no-comments.sh
+      - name: Required checks
+        if: ${{ !cancelled() }}
+        run: sh scripts/check-required.sh
+      - name: Agents and skills
+        if: ${{ !cancelled() }}
+        run: sh scripts/check-agents.sh
+      - name: Documentation tables
+        if: ${{ !cancelled() }}
+        run: sh scripts/check-docs.sh
+      - name: Version and changelog
+        if: ${{ !cancelled() }}
+        run: sh scripts/check-version.sh
+      - name: Review limits
+        if: ${{ !cancelled() }}
+        run: sh scripts/check-review.sh
+  plugin:
+    name: Plugin
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install Claude Code
+        run: |
+          sh scripts/lint.sh claude "$RUNNER_TEMP/claude-code"
+          echo "$RUNNER_TEMP/claude-code" >> "$GITHUB_PATH"
+      - name: Validate the plugin and run its hooks and scripts
+        run: sh scripts/check-plugin.sh

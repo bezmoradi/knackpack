@@ -2,6 +2,12 @@
 
 Each knackpack release, newest first. Each one starts with a heading `## <version> (<date>)`, and an entry that breaks the public interface starts with **Breaking:** and says what users need to do. Installed copies of knackpack read this file at session start to tell their users what changed since their version, so keep its headings in that form. Entries before 0.37.0 are the titles of their release commits.
 
+## 0.44.5 (2026-12-23)
+
+- Nothing changes in what the plugin does, and no reply line, heading or file name changes.
+- For maintainers: `scripts/verify.sh` replaces `scripts/check.sh`. It runs one script for each check, goes on after a failure and says which checks couldn't run. `--fast` and `KNACKPACK_LINTERS` are gone: run one check's script instead. The linters' versions are in `scripts/lint.sh`, with the version of Claude Code that CI uses, and secrets are looked for in every commit. ([#128](https://github.com/bezmoradi/knackpack/issues/128), [#115](https://github.com/bezmoradi/knackpack/issues/115))
+- For maintainers: Claude reviews a pull request only when the maintainer asks for it in a comment. From then on the merge is blocked until a review of the latest commit passes, or the maintainer dismisses the block. The required checks are now `Static checks`, `Plugin`, `Linked issue` and `Workflow guard`. The Git hooks are in `.githooks/`, and the checks on macOS run there before a push instead of on GitHub. ([#123](https://github.com/bezmoradi/knackpack/issues/123))
+
 ## 0.44.4 (2026-12-23)
 
 - Nothing changes in the plugin. For maintainers: `docs/development.md` and the `Claude approval` check no longer explain how to take in a pull request from a fork. Both now point to `CONTRIBUTING.md`, which says the project accepts issues, not pull requests.

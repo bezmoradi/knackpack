@@ -3,14 +3,23 @@
 set -u
 
 main_copy=origin/main:scripts/prompt-audit.sh
-stub='#!/bin/sh
-m=origin/main:scripts/prompt-audit.sh
-git rev-parse --verify --quiet "origin/main^{commit}" >/dev/null ||
-	{ echo "knackpack prompt-audit hook: no origin/main to read the checks from; run git fetch" >&2; exit 2; }
-git cat-file -e "$m" 2>/dev/null ||
-	{ echo "knackpack prompt-audit hook: origin/main has no scripts/prompt-audit.sh, so there is no check to run" >&2; exit 0; }
-c=$(git show "$m") || exit 2
-exec sh -c "$c" "$m" --hook'
+hooks=.githooks
+
+old_hook() {
+	common=$(git rev-parse --git-common-dir 2>/dev/null) && printf '%s/hooks/pre-push\n' "$common"
+}
+is_old_hook() {
+	[ -f "$1" ] && [ ! -L "$1" ] && grep -q 'knackpack prompt-audit hook' "$1" 2>/dev/null
+}
+others_hook() {
+	for hook in "$(dirname "$1")"/*; do
+		case $hook in *.sample) continue ;; esac
+		if [ -x "$hook" ] && [ ! -d "$hook" ] && ! is_old_hook "$hook"; then
+			printf '%s\n' "$hook"
+			return
+		fi
+	done
+}
 
 if [ "${1:-}" = --ensure ]; then
 	url=$(git config --get remote.origin.url 2>/dev/null | tr '[:upper:]' '[:lower:]')
@@ -24,18 +33,17 @@ if [ "${1:-}" = --ensure ]; then
 		c=$(git show "$main_copy" 2>/dev/null) && [ -n "$c" ] || exit 0
 		exec sh -c "$c" "$main_copy" --ensure
 	fi
-	hook=$(git rev-parse --git-path hooks/pre-push 2>/dev/null) && [ -n "$hook" ] || exit 0
-	if [ -e "$hook" ] || [ -L "$hook" ]; then
-		[ -f "$hook" ] && [ ! -L "$hook" ] && grep -q 'knackpack prompt-audit hook' "$hook" 2>/dev/null || exit 0
-		[ "$(cat "$hook" 2>/dev/null)" != "$stub" ] || exit 0
-		what=updated
-	else
-		what=installed
-	fi
-	mkdir -p "$(dirname "$hook")" 2>/dev/null && printf '%s\n' "$stub" >"$hook.knackpack-tmp" 2>/dev/null &&
-		chmod +x "$hook.knackpack-tmp" 2>/dev/null && mv -f "$hook.knackpack-tmp" "$hook" 2>/dev/null ||
-		{ rm -f "$hook.knackpack-tmp" 2>/dev/null; exit 0; }
-	printf 'knackpack: %s this clone'\''s pre-push hook, which runs origin/main'\''s scripts/prompt-audit.sh --hook: the prompt audit, then the trigger gate.\n' "$what"
+	old=$(old_hook) || exit 0
+	case $(git config --get core.hooksPath) in
+	"$hooks") ;;
+	'')
+		[ -f "$(git rev-parse --show-toplevel)/$hooks/pre-push" ] && [ -z "$(others_hook "$old")" ] || exit 0
+		git config core.hooksPath "$hooks" 2>/dev/null || exit 0
+		printf 'knackpack: this clone now runs the Git hooks in %s: a commit is checked for comments and test files, and a push runs origin/main'\''s scripts/prompt-audit.sh --hook.\n' "$hooks"
+		;;
+	*) exit 0 ;;
+	esac
+	! is_old_hook "$old" || rm -f "$old" 2>/dev/null
 	exit 0
 fi
 
@@ -175,21 +183,49 @@ audit() {
 	return "$status"
 }
 
+check_on_mac() {
+	passes=$(cd "$(git rev-parse --git-common-dir)" && pwd)/knackpack-plugin-check || fail "can't find the git folder"
+	[ ! -f "$passes/$1" ] || return 0
+	mkdir -p "$passes" || fail "can't create $passes"
+	tmp=$(mktemp -d "${TMPDIR:-/tmp}/kp-plugin-check.XXXXXX") || fail "can't make a temporary folder"
+	wt=$tmp/tree
+	git worktree add --detach --quiet "$wt" "$1" || fail "can't check out $1 in a worktree"
+	[ -f "$wt/scripts/check-plugin.sh" ] || fail "$1 has no scripts/check-plugin.sh to run on this Mac; merge $base into it"
+	printf 'prompt-audit: running scripts/check-plugin.sh on this Mac at %s, which no GitHub job does; it takes a few minutes\n' "$(git rev-parse --short "$1")"
+	if ! (
+		for variable in $(git rev-parse --local-env-vars); do unset "$variable"; done
+		cd "$wt" && sh scripts/check-plugin.sh
+	) >"$tmp/log" 2>&1 </dev/null; then
+		cat "$tmp/log"
+		printf 'prompt-audit: push stopped: scripts/check-plugin.sh failed on this Mac; git push --no-verify skips this check\n' >&2
+		exit 1
+	fi
+	: >"$passes/$1" || fail "can't write to $passes"
+	cleanup
+	wt="" tmp=""
+}
+
 case ${1:-} in
 --install)
 	if [ "$0" != "$main_copy" ]; then
-		git cat-file -e "$main_copy" 2>/dev/null || fail "$base has no scripts/prompt-audit.sh to install the hook from; run git fetch"
+		git cat-file -e "$main_copy" 2>/dev/null || fail "$base has no scripts/prompt-audit.sh to set up the hooks with; run git fetch"
 		c=$(git show "$main_copy") || fail "can't read $main_copy"
 		exec sh -c "$c" "$main_copy" --install
 	fi
-	hook=$(git rev-parse --git-path hooks/pre-push) || fail "can't find the hooks folder"
-	if [ -e "$hook" ] && ! grep -q 'knackpack prompt-audit hook' "$hook"; then
-		fail "$hook already exists and isn't this script's; add a line to it yourself that gives git's lines on standard input to sh scripts/prompt-audit.sh --hook"
+	[ -f "$hooks/pre-push" ] || fail "this checkout has no $hooks/pre-push; merge $base first"
+	old=$(old_hook) || fail "can't find the git folder"
+	current=$(git config --get core.hooksPath)
+	case $current in
+	'' | "$hooks") ;;
+	*) fail "core.hooksPath is already $current; run $hooks/pre-commit and $hooks/pre-push from there yourself, or unset it" ;;
+	esac
+	if [ -z "$current" ]; then
+		other=$(others_hook "$old")
+		[ -z "$other" ] || fail "$other isn't knackpack's, and setting core.hooksPath would switch it off; move it away first"
 	fi
-	mkdir -p "$(dirname "$hook")" || fail "can't create the hooks folder"
-	printf '%s\n' "$stub" >"$hook" || fail "can't write $hook"
-	chmod +x "$hook" || fail "can't make $hook executable"
-	printf 'prompt-audit: installed %s\n' "$hook"
+	git config core.hooksPath "$hooks" || fail "can't set core.hooksPath"
+	! is_old_hook "$old" || rm -f "$old" || fail "can't remove knackpack's old hook, $old"
+	printf 'prompt-audit: this clone now runs the Git hooks in %s\n' "$hooks"
 	;;
 --accept)
 	[ -n "${2:-}" ] || fail "usage: sh scripts/prompt-audit.sh --accept <path> [<commit>]"
@@ -208,6 +244,13 @@ case ${1:-} in
 			case $lsha in *[!0]*) ;; *) continue ;; esac
 			sh -c "$no_comments" no-comments.sh "$lsha" ||
 				{ printf 'prompt-audit: push stopped before the audit; git push --no-verify skips this check\n' >&2; exit 1; }
+		done <<EOF
+$lines
+EOF
+	fi
+	if [ "$(uname -s)" = Darwin ]; then
+		while read -r _ lsha _ _; do
+			case $lsha in *[!0]*) check_on_mac "$lsha" ;; esac
 		done <<EOF
 $lines
 EOF

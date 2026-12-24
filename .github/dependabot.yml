@@ -9,21 +9,3 @@ updates:
     groups:
       actions:
         patterns: ["*"]
-  - package-ecosystem: pip
-    directory: /.github/linters
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 7
-    groups:
-      python-linters:
-        patterns: ["*"]
-  - package-ecosystem: npm
-    directory: /.github/linters
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 7
-    groups:
-      markdownlint:
-        patterns: ["*"]

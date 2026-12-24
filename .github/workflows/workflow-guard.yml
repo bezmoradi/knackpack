@@ -1,0 +1,62 @@
+name: Workflow guard
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+permissions: {}
+
+concurrency:
+  group: workflow-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  workflow-guard:
+    name: Workflow guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      pull-requests: read
+    steps:
+      - name: Require the owner's label on a change to the checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: bezmoradi
+          PULL_REQUEST: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
+          ISSUE: repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}
+          OPENED: ${{ github.event.pull_request.created_at }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          CHECKS: '^(\.github|\.githooks|scripts)/|^\.claude/settings\.json$'
+          LINTER_SETTINGS: '(^|/)(\.markdownlint.*|[._]?typos\.toml|\.gitleaks.*|\.shellcheckrc|zizmor\.ya?ml|\.?lychee.*|\.gitattributes)$'
+        run: |
+          gh api --paginate "$PULL_REQUEST/files?per_page=100" > "$RUNNER_TEMP/files.json"
+          total=$(gh api "$PULL_REQUEST" --jq .changed_files)
+          listed=$(jq -s 'map(length) | add' "$RUNNER_TEMP/files.json")
+          changed=$(jq -rs --arg checks "$CHECKS" --arg settings "$LINTER_SETTINGS" \
+            'flatten | map(.filename, .previous_filename // empty) | unique[] | select(test($checks) or test($settings))' "$RUNNER_TEMP/files.json")
+          if [ "$listed" != "$total" ]; then
+            changed="$changed${changed:+$'\n'}(GitHub listed only $listed of the $total changed files, so the rest are unknown)"
+          fi
+          if [ -z "$changed" ]; then
+            echo 'This pull request changes none of the files that define its checks.'
+            exit 0
+          fi
+          gh api --paginate "$ISSUE/events?per_page=100" > "$RUNNER_TEMP/events.json"
+          labeled=$(jq -rs --arg owner "$OWNER" 'flatten | map(select((.event | IN("labeled", "unlabeled")) and .label.name == "review-override")) | last | select(.event == "labeled" and .actor.login == $owner) | .created_at' "$RUNNER_TEMP/events.json")
+          rewritten=$(jq -rs --arg opened "$OPENED" 'flatten | map(select(.event == "head_ref_force_pushed").created_at) + [$opened] | max' "$RUNNER_TEMP/events.json")
+          gh api --paginate --method GET "repos/$GITHUB_REPOSITORY/actions/runs" -f "head_sha=$HEAD_SHA" -f event=pull_request_target -f per_page=100 > "$RUNNER_TEMP/runs.json"
+          pushed=$(jq -rs --arg branch "$HEAD_REF" --arg repository "$HEAD_REPOSITORY" --arg rewritten "$rewritten" \
+            'map(.workflow_runs[] | select(.path == ".github/workflows/workflow-guard.yml" and .head_branch == $branch and .head_repository.full_name == $repository and .created_at >= $rewritten).created_at) | min // empty' "$RUNNER_TEMP/runs.json")
+          if [ -n "$pushed" ] && [[ "$labeled" > "$pushed" ]]; then
+            printf 'The owner (%s) added the review-override label after the latest push, so these changes are allowed:\n%s\n' "$OWNER" "$changed"
+            exit 0
+          fi
+          printf '::error title=Workflow change::This pull request changes files that define its own checks. The owner reads them and adds the review-override label after the latest push. Only the owner adds it. Changed:\n%s\n' "$changed"
+          exit 1

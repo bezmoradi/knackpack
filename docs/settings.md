@@ -1,6 +1,6 @@
 # Settings
 
-Every `KNACKPACK_*` environment variable a knackpack hook, script, skill or agent reads, with its default and what it changes. Set one in the `env` block of `~/.claude/settings.json`, in a repository's `.claude/settings.local.json`, or in the shell that starts Claude Code. `scripts/check.sh` fails when a hook, script, skill or agent names a `KNACKPACK_*` variable this page doesn't, or this page names one none of them reads.
+Every `KNACKPACK_*` environment variable a knackpack hook, script, skill or agent reads, with its default and what it changes. Set one in the `env` block of `~/.claude/settings.json`, in a repository's `.claude/settings.local.json`, or in the shell that starts Claude Code. `scripts/check-docs.sh` fails when a hook, script, skill or agent names a `KNACKPACK_*` variable this page doesn't, or this page names one none of them reads.
 
 The hooks' switches take `on`, `1`, `true` or `yes` to turn something on and `off`, `0`, `false` or `no` to turn it off, in any case; any other value counts as unset. "Attended sessions" are those you type in, including background sessions started with `claude --bg`. Headless `claude -p` runs and Agent SDK apps aren't attended (see [Limitations](limitations.md) for how the hooks tell them apart). `claude plugin eval` passes a case only variables named `EVAL_*`, so each hook also reads `EVAL_KNACKPACK_<name>` when `KNACKPACK_<name>` is unset; the Help skill reads them the same way.
 
@@ -25,7 +25,6 @@ These are read by the maintainer's scripts in a clone of this repository, from t
 
 | Setting | Default | Effect | Used by |
 | --- | --- | --- | --- |
-| `KNACKPACK_LINTERS` | Each linter runs when it's installed, and a missing one is listed as skipped | `off` skips every linter, as CI's macOS job does. `required` fails when one isn't installed, as CI's Linux job does. | `scripts/check.sh` |
 | `KNACKPACK_AUDIT_BUDGET` | Unset: each file's cap comes from its size, $0.05 per 1,000 bytes, from $2 to $8 | A number of dollars that caps the prompt audit's run on every file instead. | `scripts/prompt-audit.sh` |
 | `KNACKPACK_AUDIT_MAX_USD` | `12` | The most the caps of the files one audit would run may add up to, in dollars. Above it, the audit stops before it spends anything. | `scripts/prompt-audit.sh` |
 | `KNACKPACK_AUDIT_MAX_FILES` | Not read | No longer read; when it's set, the audit says so and that `KNACKPACK_AUDIT_MAX_USD` caps the spend instead. | `scripts/prompt-audit.sh` |

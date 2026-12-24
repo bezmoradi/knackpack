@@ -58,8 +58,8 @@ map() {
 	.claude-plugin/*) echo mapped quick ;;
 	evals/consistency.sh | evals/trigger-gaps.txt) echo none ;;
 	evals/*/*) echo eval-case ;;
-	.changes/* | .github/* | docs/* | README.md | CHANGELOG.md | LICENSE | .gitignore | .claude/settings.json | \
-		scripts/check.sh | scripts/no-comments.sh | scripts/prompt-audit.sh | scripts/trigger-gate.sh | scripts/eval-picker.sh | scripts/eval-table.awk) echo none ;;
+	.changes/* | .github/* | docs/* | README.md | CHANGELOG.md | LICENSE | .gitignore | .githooks/* | .gitleaks.toml | .markdownlint-cli2.jsonc | .typos.toml | .claude/settings.json | \
+		scripts/verify.sh | scripts/lint.sh | scripts/check-*.sh | scripts/no-comments.sh | scripts/prompt-audit.sh | scripts/trigger-gate.sh | scripts/eval-picker.sh | scripts/eval-table.awk) echo none ;;
 	*) echo fallback ;;
 	esac
 }
