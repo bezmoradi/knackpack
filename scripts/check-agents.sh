@@ -955,6 +955,18 @@ done
 c=$(body skills/track-intent/SKILL.md | chars)
 if [ "$c" -lt 8500 ]; then pass "skill sizes (track-intent body $c characters)"; else fail "track-intent's body is $c characters, over 8,500"; fi
 
+listed_limit=51000
+listed=0
+for f in skills/*/SKILL.md agents/*.md; do
+	frontmatter "$f" | grep -Eq '^disable-model-invocation:[[:space:]]*true[[:space:]]*$' && continue
+	listed=$((listed + $(frontmatter "$f" | value description | head -n 1 | tr -d '\n' | chars)))
+done
+if [ "$listed" -le "$listed_limit" ]; then
+	pass "descriptions every session loads: $listed characters, limit $listed_limit"
+else
+	fail "the descriptions every session loads are $listed characters, over $listed_limit; shorten one, or raise the limit here and in docs/cost-and-models.md"
+fi
+
 palette=$(sed -n '/^```css$/,/^```$/p' skills/visualize/SKILL.md | sed -n '/^:root {$/,/^}$/p')
 measured=$(printf '%s\n' "$palette" | LC_ALL=C awk '
 	function hexval(h, i) { return (index("0123456789abcdef", substr(h, i, 1)) - 1) * 16 + index("0123456789abcdef", substr(h, i + 1, 1)) - 1 }
