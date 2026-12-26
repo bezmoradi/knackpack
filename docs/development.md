@@ -11,7 +11,7 @@ knackpack/
 │   └── plugin.json        # the plugin's name, version and metadata
 ├── .github/
 │   ├── claude-review.md   # how Claude reviews a pull request here
-│   ├── dependabot.yml     # weekly updates of the pinned actions
+│   ├── dependabot.yml     # quarterly updates of the pinned actions
 │   ├── zizmor.yml         # turns off two audits that ask for comments, and one for two workflows
 │   ├── rulesets/main.json # what main requires before a merge
 │   └── workflows/
