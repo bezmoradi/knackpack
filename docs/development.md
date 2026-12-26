@@ -32,6 +32,7 @@ knackpack/
 │   ├── prompt-audit.sh    # audits changed skills and agents with /doctor prompt-audit before a push
 │   ├── review-protocol.md # the one source of the agents' shared review protocol
 │   ├── sync-protocol.sh   # copies that source into every agent
+│   ├── sync-tools.sh      # writes the table of every skill's and agent's tools into docs/trust-boundary.md
 │   └── verify.sh          # runs every check, before publishing
 └── skills/                # one folder per skill, each with a SKILL.md
 ```
@@ -55,6 +56,12 @@ All nineteen agent files end with the same "Review protocol" section, copied fro
 
 ```text
 sh knackpack/scripts/sync-protocol.sh
+```
+
+The table of tools in [Trust Boundary](trust-boundary.md#tools-each-skill-and-agent-gets) is generated from the frontmatter. After you add a skill or agent, or change its `tools`, `disallowedTools` or `disallowed-tools` line, write it again; `scripts/check-docs.sh` fails while it's out of date:
+
+```text
+sh knackpack/scripts/sync-tools.sh
 ```
 
 To have Claude Code's `/doctor prompt-audit` (2.1.283 or later) check every skill, agent, `.claude/CLAUDE.md` and `scripts/review-protocol.md` you change before it's pushed, turn on the Git hooks in `.githooks/`. The audit needs jq and a signed-in `claude`:
@@ -101,8 +108,8 @@ It goes on after a failure and prints one line for each check, named as in CI: `
 | `Secrets in the whole history` | `sh scripts/lint.sh secrets` | every commit, with [gitleaks](https://github.com/gitleaks/gitleaks) and `.gitleaks.toml` |
 | `No comments` | `sh scripts/no-comments.sh` | every file git tracks or would add |
 | `Required checks` | `sh scripts/check-required.sh` | that the ruleset requires each job that runs on a pull request, and that none can be skipped |
-| `Agents and skills` | `sh scripts/check-agents.sh` | frontmatter, sizes, the catalog, the [Agent Skills](https://agentskills.io/specification) format and the eval cases' files |
-| `Documentation tables` | `sh scripts/check-docs.sh` | the lists of pages, settings and eval commands |
+| `Agents and skills` | `sh scripts/check-agents.sh` | frontmatter, sizes, the total length of the descriptions every session loads, the catalog, the [Agent Skills](https://agentskills.io/specification) format and the eval cases' files |
+| `Documentation tables` | `sh scripts/check-docs.sh` | the lists of pages, settings and eval commands, and the table of tools |
 | `Version and changelog` | `sh scripts/check-version.sh` | the version against `origin/main`'s, the changelog's headings and the counts in the documents |
 | `Review limits` | `sh scripts/check-review.sh` | what may start Claude's review, and what its two jobs may do |
 | `Plugin` | `sh scripts/check-plugin.sh` | `claude plugin validate`, where only the missing-icon warning is expected, and the hooks and scripts under `dash`, `sh` and `bash` |

@@ -2,6 +2,14 @@
 
 Each knackpack release, newest first. Each one starts with a heading `## <version> (<date>)`, and an entry that breaks the public interface starts with **Breaking:** and says what users need to do. Installed copies of knackpack read this file at session start to tell their users what changed since their version, so keep its headings in that form. Entries before 0.37.0 are the titles of their release commits.
 
+## 0.45.0 (2026-12-25)
+
+- Claude Code now refuses the file-editing tools to `/knackpack:help`, from when you type it until that turn ends. Before, only its instructions kept it from editing. A request to change a file in the same message as `/knackpack:help` therefore needs a message of its own. ([#117](https://github.com/bezmoradi/knackpack/issues/117))
+- `docs/trust-boundary.md` lists the tools each skill and agent can use and those it's denied. A check keeps the list in step with their files.
+- `docs/cost-and-models.md` says how much text the descriptions add to every session, and a check stops that total from growing past a limit.
+- No reply line, heading or file name changes.
+- For maintainers: Dependabot looks for new versions every three months instead of every week, so a security fix may need an update by hand. ([#129](https://github.com/bezmoradi/knackpack/issues/129))
+
 ## 0.44.6 (2026-12-24)
 
 - Nothing changes in what the plugin does.

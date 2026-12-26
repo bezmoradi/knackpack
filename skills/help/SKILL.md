@@ -3,6 +3,7 @@ name: help
 description: Answer which knackpack skill or agent fits what the developer wants to do and give the one prompt or command that starts it, without starting it. It holds a map of every skill and agent with when to use each and the close calls between neighbours, names the skills that start only when their command is typed, and reads knackpack's KNACKPACK_* switches to say when one changes the answer, such as intent tracking turned off. Start it only on request, as /knackpack:help. Not for doing the task itself, which the skill or agent it names does once the developer starts it.
 argument-hint: "[question]"
 disable-model-invocation: true
+disallowed-tools: Edit, Write, NotebookEdit
 ---
 
 # Help

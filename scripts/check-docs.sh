@@ -182,4 +182,19 @@ done
 sh scripts/eval-picker.sh HEAD >/dev/null 2>"$tmp/pick-err" || { fail "eval picker failed on the change since HEAD: $(head -c 300 "$tmp/pick-err")"; pick_ok=0; }
 [ "$pick_ok" = 1 ] && pass "eval picker's map: every skill, agent and hook has its own entry, every tag a row in the eval table, and the review protocol maps to every agent's tags; the check notices a skill the map doesn't name"
 
+tools_ok=1
+tools_current() { sh "$1/scripts/sync-tools.sh" --print >"$tmp/tools-page" 2>"$tmp/tools-err" && cmp -s "$tmp/tools-page" "$1/docs/trust-boundary.md"; }
+if ! tools_current .; then
+	fail "docs/trust-boundary.md's table of tools differs from the frontmatter; run sh scripts/sync-tools.sh$(sed 's/^/: /' "$tmp/tools-err")"
+	tools_ok=0
+else
+	mkdir -p "$tmp/tools/docs" && cp -R scripts agents skills "$tmp/tools/" && cp docs/trust-boundary.md "$tmp/tools/docs/"
+	sed 's/^disallowed-tools: .*/disallowed-tools: Edit/' skills/help/SKILL.md >"$tmp/tools/skills/help/SKILL.md"
+	! tools_current "$tmp/tools" || { fail "the table check didn't notice a skill's denied tools change"; tools_ok=0; }
+	cp skills/help/SKILL.md "$tmp/tools/skills/help/SKILL.md"
+	sed 's/^tools: .*/tools: Read/' agents/go-code-reviewer.md >"$tmp/tools/agents/go-code-reviewer.md"
+	! tools_current "$tmp/tools" || { fail "the table check didn't notice an agent's tools change"; tools_ok=0; }
+fi
+[ "$tools_ok" = 1 ] && pass "docs/trust-boundary.md's table of tools matches the frontmatter; the check notices a skill's and an agent's tools change"
+
 finish

@@ -15,3 +15,52 @@
 - **`hooks/challenge.sh` prints fixed text at session start**, and with `KNACKPACK_DOCS=repo` the path of `scripts/commit-docs.sh` in it. It reads four of Claude Code's environment variables, `CLAUDE_CODE_ENTRYPOINT`, `CLAUDE_CODE_SESSION_ATTENDED`, `CLAUDE_PLUGIN_ROOT` and, with `KNACKPACK_DOCS=repo`, `CLAUDE_PROJECT_DIR`, the folder whose settings it checks, and knackpack's `KNACKPACK_CHALLENGE`, or `EVAL_KNACKPACK_CHALLENGE`, which evals use instead, and `KNACKPACK_DOCS`, and nothing else, except that with `KNACKPACK_DOCS=repo` it runs `scripts/commit-docs.sh --check`, which reads the repository's settings files and lists the tracked ones with git; it writes no file and uses no network.
 - **`hooks/update.sh` makes one request to GitHub at each session start.** It's the only knackpack hook that uses the network: one HTTPS GET of `https://raw.githubusercontent.com/bezmoradi/knackpack/main/CHANGELOG.md`, with nothing about you or your project in it, though GitHub sees your IP address and curl's default user agent, as for any download. It reads the version in its own `.claude-plugin/plugin.json`, the session details Claude Code passes it, Claude Code's `CLAUDE_CODE_ENTRYPOINT`, `CLAUDE_CODE_SESSION_ATTENDED`, `CLAUDE_PLUGIN_ROOT`, `DISABLE_UPDATES`, `DISABLE_AUTOUPDATER` and `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, and knackpack's `KNACKPACK_UPDATE_CHECK`, or `EVAL_KNACKPACK_UPDATE_CHECK`, which evals use instead. It writes no file and runs nothing it fetches. It passes the changelog's newer entries to Claude, capped at 6,000 bytes and with control characters removed, marked as text to summarize rather than instructions, so text in the changelog reaches Claude's context: if this repository were compromised, so would be the plugin you'd update to.
 - **The hooks run a shell script at session start, with each message, after each file edit and at the end of each turn.** `hooks/track-intent.sh` reads the session details Claude Code passes it and runs `git rev-parse` to identify the repository, and at the start and end of each turn `git status` and `git diff HEAD`, to notice files a shell command changed. Like your own `git status`, those two run the filters in your git config (see above). It keeps its own folder under `~/.local/state/knackpack/intent`, holding the records, personal glossaries and one small file per session that notes, for the current turn, a checksum of the session's records, whether the turn edited the record or other files, and whether a reminder has listed the assumptions. When a new session starts, it deletes records and those small files that nobody has changed for 30 days, and empty folders nobody has touched for a day; it never deletes a glossary. Its switch is `KNACKPACK_INTENT`, or `EVAL_KNACKPACK_INTENT`, which evals use instead. It prints the rules, reminders and current record for Claude to read, uses no network, and writes nothing in your repository. Claude writes the records itself, with its normal file tools and under your permission mode. At the end of each turn, the [turn check](whats-inside.md#turn-check) also reads up to the last 4 MB of the transcript file Claude Code names; it writes nothing, and its switch is `KNACKPACK_TURN_CHECK`, or `EVAL_KNACKPACK_TURN_CHECK`.
+
+## Tools each skill and agent gets
+
+`scripts/sync-tools.sh` writes this table from the frontmatter of each skill and agent, and a check fails when the two differ.
+
+- **Agents** can use only the tools listed. `Bash` can still change files, as the first point above says.
+- **Skills** use your session's tools under your permission mode. Claude Code refuses a call to a denied tool from the moment the skill starts until that turn ends. Help is denied the file-editing tools because it only answers a question; it keeps `Bash`, to read knackpack's switches, so its instructions alone keep it from changing files with a command.
+
+| Name | Kind | Tools it can use | Tools Claude Code denies it |
+| --- | --- | --- | --- |
+| `challenge-requirements` | skill | your session's | none |
+| `checkpoint` | skill | your session's | none |
+| `create-issues` | skill | your session's | none |
+| `css-engineering` | skill | your session's | none |
+| `debug-incident` | skill | your session's | none |
+| `execute-plan` | skill | your session's | none |
+| `explain` | skill | your session's | none |
+| `fix-incident` | skill | your session's | none |
+| `handoff` | skill | your session's | none |
+| `help` | skill | your session's | `Edit`, `Write`, `NotebookEdit` |
+| `incident-review` | skill | your session's | none |
+| `orchestrate-review` | skill | your session's | none |
+| `plan-implementation` | skill | your session's | none |
+| `prevent-repeats` | skill | your session's | none |
+| `research` | skill | your session's | none |
+| `track-intent` | skill | your session's | none |
+| `typescript-engineering` | skill | your session's | none |
+| `visualize` | skill | your session's | none |
+| `web-components-engineering` | skill | your session's | none |
+| `write-docs` | skill | your session's | none |
+| `adjudicator` | agent | `Read`, `Grep`, `Glob`, `Bash`, `WebFetch`, `WebSearch`, `ToolSearch` | none |
+| `adversarial-reviewer` | agent | `Read`, `Grep`, `Glob`, `Bash`, `WebFetch`, `WebSearch`, `ToolSearch`, `Agent` | none |
+| `architecture-reviewer` | agent | `Read`, `Grep`, `Glob`, `Bash`, `WebFetch`, `WebSearch`, `ToolSearch`, `Agent` | none |
+| `code-health-reviewer` | agent | `Read`, `Grep`, `Glob`, `Bash` | none |
+| `css-code-reviewer` | agent | `Read`, `Grep`, `Glob`, `Bash`, `WebFetch`, `WebSearch`, `ToolSearch`, `mcp__playwright__*`, `mcp__plugin_playwright_playwright__*` | `mcp__playwright__browser_run_code`, `mcp__playwright__browser_run_code_unsafe`, `mcp__playwright__browser_file_upload`, `mcp__playwright__browser_drop`, `mcp__plugin_playwright_playwright__browser_run_code`, `mcp__plugin_playwright_playwright__browser_run_code_unsafe`, `mcp__plugin_playwright_playwright__browser_file_upload`, `mcp__plugin_playwright_playwright__browser_drop` |
+| `database-reviewer` | agent | `Read`, `Grep`, `Glob`, `Bash`, `WebFetch`, `WebSearch`, `ToolSearch` | none |
+| `design-pattern-reviewer` | agent | `Read`, `Grep`, `Glob`, `Bash` | none |
+| `docker-reviewer` | agent | `Read`, `Grep`, `Glob`, `Bash`, `WebFetch`, `WebSearch`, `ToolSearch` | none |
+| `go-code-reviewer` | agent | `Read`, `Grep`, `Glob`, `Bash` | none |
+| `kubernetes-reviewer` | agent | `Read`, `Grep`, `Glob`, `Bash`, `WebFetch`, `WebSearch`, `ToolSearch` | none |
+| `opentelemetry-reviewer` | agent | `Read`, `Grep`, `Glob`, `Bash`, `WebFetch`, `WebSearch`, `ToolSearch` | none |
+| `python-code-reviewer` | agent | `Read`, `Grep`, `Glob`, `Bash` | none |
+| `react-code-reviewer` | agent | `Read`, `Grep`, `Glob`, `Bash`, `WebFetch`, `WebSearch`, `ToolSearch` | none |
+| `security-reviewer` | agent | `Read`, `Grep`, `Glob`, `Bash`, `WebFetch`, `WebSearch`, `ToolSearch`, `Agent` | none |
+| `slop-reviewer` | agent | `Read`, `Grep`, `Glob`, `Bash` | none |
+| `terraform-reviewer` | agent | `Read`, `Grep`, `Glob`, `Bash`, `WebFetch`, `WebSearch`, `ToolSearch` | none |
+| `typescript-code-reviewer` | agent | `Read`, `Grep`, `Glob`, `Bash`, `WebFetch`, `WebSearch`, `ToolSearch` | none |
+| `ui-code-reviewer` | agent | `Read`, `Grep`, `Glob`, `Bash`, `ToolSearch`, `mcp__playwright__*`, `mcp__plugin_playwright_playwright__*` | `mcp__playwright__browser_run_code`, `mcp__playwright__browser_run_code_unsafe`, `mcp__playwright__browser_file_upload`, `mcp__playwright__browser_drop`, `mcp__plugin_playwright_playwright__browser_run_code`, `mcp__plugin_playwright_playwright__browser_run_code_unsafe`, `mcp__plugin_playwright_playwright__browser_file_upload`, `mcp__plugin_playwright_playwright__browser_drop` |
+| `web-components-code-reviewer` | agent | `Read`, `Grep`, `Glob`, `Bash`, `WebFetch`, `WebSearch`, `ToolSearch`, `mcp__playwright__*`, `mcp__plugin_playwright_playwright__*` | `mcp__playwright__browser_run_code`, `mcp__playwright__browser_run_code_unsafe`, `mcp__playwright__browser_file_upload`, `mcp__playwright__browser_drop`, `mcp__plugin_playwright_playwright__browser_run_code`, `mcp__plugin_playwright_playwright__browser_run_code_unsafe`, `mcp__plugin_playwright_playwright__browser_file_upload`, `mcp__plugin_playwright_playwright__browser_drop` |
