@@ -33,7 +33,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
-          CHECKS: '^(\.github|\.githooks|scripts)/|^\.claude/settings\.json$'
+          CHECKS: '^(\.github|\.githooks|scripts)/'
           LINTER_SETTINGS: '(^|/)(\.markdownlint.*|[._]?typos\.toml|\.gitleaks.*|\.shellcheckrc|zizmor\.ya?ml|\.?lychee.*|\.gitattributes)$'
         run: |
           gh api --paginate "$PULL_REQUEST/files?per_page=100" > "$RUNNER_TEMP/files.json"

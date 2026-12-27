@@ -9,6 +9,13 @@ for f in .mcp.json bin settings.json; do
 	[ -e "$f" ] && fail "$f exists at the root"
 done
 
+one_agent=$(git -c core.quotePath=false ls-files | grep -E '(^|/)(CLAUDE(\.local)?\.md$|\.claude/)' | tr '\n' ' ')
+if [ -n "$one_agent" ]; then
+	fail "only one coding agent reads these; write the rules in an AGENTS.md, which every agent reads: $one_agent"
+else
+	pass "no instructions or settings for one coding agent only"
+fi
+
 emails=$(git ls-files -z --cached --others --exclude-standard | xargs -0 grep -hoE '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}' 2>/dev/null |
 	grep -vE '@example\.(com|org|net)$|^git@github\.com$' | sort -u | tr '\n' ' ')
 if [ -n "$emails" ]; then fail "email addresses in files git tracks or would add: $emails"; else pass "no email addresses"; fi

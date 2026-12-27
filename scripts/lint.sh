@@ -60,7 +60,7 @@ check_tests() {
 	fi
 	grep -E '(^|/)(testdata/|test_[^/]*\.py$|[^/]*(_test|\.test|\.spec)\.[^/]*$|[^/]*\.bats$)' "$tmp/files" >"$tmp/found" || return 0
 	cat "$tmp/found"
-	fail ".claude/CLAUDE.md allows no test file and no testdata folder outside evals/"
+	fail "AGENTS.md allows no test file and no testdata folder outside evals/"
 }
 
 check_spelling() {

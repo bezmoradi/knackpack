@@ -58,7 +58,7 @@ map() {
 	.claude-plugin/*) echo mapped quick ;;
 	evals/consistency.sh | evals/trigger-gaps.txt) echo none ;;
 	evals/*/*) echo eval-case ;;
-	.changes/* | .github/* | docs/* | README.md | CHANGELOG.md | LICENSE | .gitignore | .githooks/* | .gitleaks.toml | .markdownlint-cli2.jsonc | .typos.toml | .claude/settings.json | \
+	.changes/* | .github/* | docs/* | README.md | CHANGELOG.md | LICENSE | .gitignore | .githooks/* | .gitleaks.toml | .markdownlint-cli2.jsonc | .typos.toml | AGENTS.md | */AGENTS.md | \
 		scripts/verify.sh | scripts/lint.sh | scripts/check-*.sh | scripts/no-comments.sh | scripts/prompt-audit.sh | scripts/trigger-gate.sh | scripts/sync-tools.sh | scripts/eval-picker.sh | scripts/eval-table.awk) echo none ;;
 	*) echo fallback ;;
 	esac
@@ -66,12 +66,12 @@ map() {
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/knackpack-picker.XXXXXX") || exit 2
 trap 'rm -rf "$tmp"' EXIT
-LC_ALL=C awk -f scripts/eval-table.awk .claude/CLAUDE.md >"$tmp/table" || die "can't read the eval table in .claude/CLAUDE.md"
+LC_ALL=C awk -f scripts/eval-table.awk docs/agents/evals.md >"$tmp/table" || die "can't read the eval table in docs/agents/evals.md"
 if grep -q '^!' "$tmp/table"; then
 	sed -n 's/^!/eval-picker: /p' "$tmp/table" >&2
 	exit 2
 fi
-[ -s "$tmp/table" ] || die ".claude/CLAUDE.md has no eval table rows under Before you publish"
+[ -s "$tmp/table" ] || die "docs/agents/evals.md has no eval table rows"
 known=" $(cut -f1 "$tmp/table" | tr '\n' ' ') "
 
 reviewer_tags() {

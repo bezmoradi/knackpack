@@ -1,5 +1,4 @@
-/^## / { on = ($0 ~ /^## Before you publish[[:space:]]*$/); next }
-!on || $0 !~ /^[[:space:]]*\|/ { next }
+!/^\|/ { next }
 {
 	if (split($0, c, "|") != 5) { print "!the eval table row \"" $0 "\" has more or fewer than three cells"; next }
 	if (c[3] ~ /^[[:space:]]*(Tags|-+)[[:space:]]*$/) next

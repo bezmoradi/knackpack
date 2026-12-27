@@ -2,6 +2,13 @@
 
 Each knackpack release, newest first. Each one starts with a heading `## <version> (<date>)`, and an entry that breaks the public interface starts with **Breaking:** and says what users need to do. Installed copies of knackpack read this file at session start to tell their users what changed since their version, so keep its headings in that form. Entries before 0.37.0 are the titles of their release commits.
 
+## 0.45.1 (2026-12-27)
+
+- Nothing changes in what the plugin does, and no reply line, heading or file name programs read changes.
+- For maintainers: the rules for changing knackpack move from `.claude/CLAUDE.md` to `AGENTS.md`, which most coding agents read. It links the rules for one part, in `hooks/`, `scripts/`, `.github/` and `docs/agents/`. `scripts/check-files.sh` refuses a `CLAUDE.md` or a `.claude/` folder. ([#134](https://github.com/bezmoradi/knackpack/issues/134))
+- For maintainers: a Claude Code session no longer turns on the Git hooks, and `scripts/prompt-audit.sh --ensure` is gone. Run `sh scripts/prompt-audit.sh --install` once in each clone. ([#134](https://github.com/bezmoradi/knackpack/issues/134))
+- For maintainers: git worktrees go in `.worktrees/`, which git ignores. ([#135](https://github.com/bezmoradi/knackpack/issues/135))
+
 ## 0.45.0 (2026-12-25)
 
 - Claude Code now refuses the file-editing tools to `/knackpack:help`, from when you type it until that turn ends. Before, only its instructions kept it from editing. A request to change a file in the same message as `/knackpack:help` therefore needs a message of its own. ([#117](https://github.com/bezmoradi/knackpack/issues/117))

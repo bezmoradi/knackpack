@@ -1323,16 +1323,18 @@ for s in $shells; do
 	[ -z "$(git -C "$r" worktree list --porcelain | grep '^worktree ' | sed 1d)" ] || { fail "trigger-gate.sh under $s left a worktree behind"; tg_ok=0; }
 	h=$r/.githooks/pre-push old=$r/.git/hooks/pre-push
 	tghooks() { git -C "$r" config --get core.hooksPath; }
-	tgensure() {
-		(cd "$r" && "$s" scripts/prompt-audit.sh --ensure) >"$tmp/tg-out" 2>&1
-		tgx=$?
-	}
 	tgoldhook() { mkdir -p "${old%/*}" && printf '#!/bin/sh\necho "knackpack prompt-audit hook, from an older release"\n' >"$old" && chmod +x "$old"; }
 	git -C "$r" checkout -q --detach "$b0" && tgoldhook && tgrun "$s" "$r" --install
 	[ "$tgx" = 0 ] && [ "$(tghooks)" = .githooks ] && [ ! -e "$old" ] ||
 		tgfail "--install didn't set core.hooksPath to .githooks and remove knackpack's old hook"
 	git -C "$r" config core.hooksPath theirs && tgrun "$s" "$r" --install
 	[ "$tgx" = 2 ] && [ "$(tghooks)" = theirs ] || tgfail "--install replaced another core.hooksPath"
+	git -C "$r" config --unset core.hooksPath && printf '#!/bin/sh\necho theirs\n' >"$old" && chmod +x "$old" && tgrun "$s" "$r" --install
+	[ "$tgx" = 2 ] && ! tghooks >/dev/null && [ "$(sed -n 2p "$old")" = 'echo theirs' ] ||
+		tgfail "--install switched off a hook that isn't knackpack's"
+	rm "$old" && sed 's/^hooks=.*/hooks=branch/' scripts/prompt-audit.sh >"$tmp/tg-branch.sh" && (cd "$r" && "$s" "$tmp/tg-branch.sh" --install) >"$tmp/tg-out" 2>&1
+	tgx=$?
+	[ "$tgx" = 0 ] && [ "$(tghooks)" = .githooks ] || tgfail "--install from a branch with a copy of its own didn't follow origin/main's"
 	git -C "$r" config --unset core.hooksPath
 	pa=$r/.git/knackpack-prompt-audit
 	paplant() {
@@ -1402,25 +1404,6 @@ for s in $shells; do
 	c=$(tgcommit "$r" "$b0" tgagents "$r" 100003) && paaudit "$c" KNACKPACK_AUDIT_MAX_USD=4.99
 	[ "$tgx" = 2 ] && grep -q 'estimated at up to \$5.00, .*KNACKPACK_AUDIT_MAX_USD=4.99;' "$tmp/tg-out" && [ ! -s "$r.log.audit" ] ||
 		tgfail "the audit didn't stop a file whose size-scaled cap is over KNACKPACK_AUDIT_MAX_USD"
-	git -C "$r" checkout -q --detach "$b0" && tgensure
-	[ "$tgx" = 0 ] && [ ! -s "$tmp/tg-out" ] && ! tghooks >/dev/null || tgfail "--ensure did something in a clone with no origin"
-	git -C "$r" remote add origin "$(printf 'https:%s' //github.com/someone-else/knackpack.git)" && tgensure
-	[ "$tgx" = 0 ] && [ ! -s "$tmp/tg-out" ] && ! tghooks >/dev/null || tgfail "--ensure set the hooks up in a fork's clone"
-	git -C "$r" remote set-url origin git@github.com:BezMoradi/knackpack.git && printf '#!/bin/sh\necho theirs\n' >"$old" && chmod +x "$old" && tgensure
-	[ "$tgx" = 0 ] && [ ! -s "$tmp/tg-out" ] && ! tghooks >/dev/null && [ "$(sed -n 2p "$old")" = 'echo theirs' ] ||
-		tgfail "--ensure switched off a hook that isn't knackpack's"
-	rm "$old" && git -C "$r" config core.hooksPath theirs && tgensure
-	[ "$tgx" = 0 ] && [ ! -s "$tmp/tg-out" ] && [ "$(tghooks)" = theirs ] || tgfail "--ensure replaced another core.hooksPath"
-	git -C "$r" config --unset core.hooksPath && tgoldhook && tgensure
-	[ "$tgx" = 0 ] && grep -q '^knackpack: this clone now runs the Git hooks in .githooks' "$tmp/tg-out" && [ "$(tghooks)" = .githooks ] && [ ! -e "$old" ] ||
-		tgfail "--ensure didn't set the hooks up in a clone of the canonical repository, in place of knackpack's old hook"
-	tgensure
-	[ "$tgx" = 0 ] && [ ! -s "$tmp/tg-out" ] || tgfail "--ensure wasn't silent with the hooks already set up"
-	sed 's/^hooks=.*/hooks=branch/' scripts/prompt-audit.sh >"$tmp/tg-branch.sh"
-	git -C "$r" config --unset core.hooksPath && (cd "$r" && "$s" "$tmp/tg-branch.sh" --ensure) >"$tmp/tg-out" 2>&1
-	[ $? = 0 ] && [ "$(tghooks)" = .githooks ] || tgfail "--ensure from a branch with a copy of its own didn't follow origin/main's"
-	(cd "$tmp" && "$s" "$here/scripts/prompt-audit.sh" --ensure) >"$tmp/tg-out" 2>&1
-	[ $? = 0 ] && [ ! -s "$tmp/tg-out" ] || tgfail "--ensure wasn't silent outside a git repository"
 	[ ! -s "$r.log.tmp" ] || while read -r d; do case $d in /tmp/e-*) [ ! -d "$d" ] || { chmod -R u+rwx "$d"; rm -rf "$d"; } ;; esac; done <"$r.log.tmp"
 done
 [ "$tg_ok" = 1 ] && pass "scripts/trigger-gate.sh skips, passes, blocks and reuses its results as it should, with a stand-in for claude, under$shells"

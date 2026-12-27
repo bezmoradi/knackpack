@@ -400,7 +400,7 @@ fi
 
 refs_ok=1
 eval_tags=" $(sed -n 's/^tags:[[:space:]]*\[\(.*\)\][[:space:]]*$/\1/p' evals/*/prompt.md | tr ',' ' ' | tr -s ' \n' '  ') "
-for ref in $(grep -rhoE --exclude-dir=results 'knackpack:[a-z0-9-]+|`[a-z0-9-]+-reviewer`' README.md docs/*.md .claude/CLAUDE.md agents skills evals | sort -u); do
+for ref in $(git grep --untracked -hoE 'knackpack:[a-z0-9-]+|`[a-z0-9-]+-reviewer`' -- README.md docs AGENTS.md '*/AGENTS.md' agents skills evals | sort -u); do
 	name=$(printf '%s' "$ref" | tr -d '`' | sed 's/^knackpack://')
 	[ -f "agents/$name.md" ] || [ -d "skills/$name" ] && continue
 	case $ref in knackpack:*) ;; *) case $eval_tags in *" $name "*) continue ;; esac ;; esac
