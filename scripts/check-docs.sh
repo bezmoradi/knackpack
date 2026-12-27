@@ -59,7 +59,7 @@ docs_unlinked() {
 	for df in "$1"/*.md; do
 		dp=${df##*/}
 		[ "$dp" = README.md ] && continue
-		grep -qE "\]\($(printf '%s' "$dp" | sed 's/[.]/\\./g')(#[^)]*)?\)" "$1/README.md" 2>/dev/null || printf '%s\n' "$dp"
+		grep -qE "\]\($(printf '%s' "$3$dp" | sed 's/[.]/\\./g')(#[^)]*)?\)" "$2" 2>/dev/null || printf '%s\n' "$dp"
 	done
 }
 idx_ok=1
@@ -67,18 +67,32 @@ if [ ! -f docs/README.md ]; then
 	fail "docs/README.md, the index of the pages under docs/, is missing"
 	idx_ok=0
 else
-	for dp in $(docs_unlinked docs); do
+	for dp in $(docs_unlinked docs docs/README.md); do
 		fail "docs/$dp isn't linked from docs/README.md"
 		idx_ok=0
 	done
 	mkdir "$tmp/idx" && cp docs/*.md "$tmp/idx/" && printf '# Unlinked\n' >"$tmp/idx/zz-unlinked.md"
-	docs_unlinked "$tmp/idx" | grep -qx zz-unlinked.md || { fail "docs index: the check didn't notice a page docs/README.md doesn't link"; idx_ok=0; }
+	docs_unlinked "$tmp/idx" "$tmp/idx/README.md" | grep -qx zz-unlinked.md || { fail "docs index: the check didn't notice a page docs/README.md doesn't link"; idx_ok=0; }
 	rm -f "$tmp/idx/zz-unlinked.md"
 	dfirst=$(sed -n 's/.*](\([a-z0-9-]*\.md\)[#)].*/\1/p' docs/README.md | head -n 1)
 	sed "s#]($dfirst#](gone-$dfirst#g" docs/README.md >"$tmp/idx/README.md"
-	[ -n "$dfirst" ] && docs_unlinked "$tmp/idx" | grep -qxF "$dfirst" || { fail "docs index: the check didn't notice a link removed from docs/README.md"; idx_ok=0; }
+	[ -n "$dfirst" ] && docs_unlinked "$tmp/idx" "$tmp/idx/README.md" | grep -qxF "$dfirst" || { fail "docs index: the check didn't notice a link removed from docs/README.md"; idx_ok=0; }
 fi
 [ "$idx_ok" = 1 ] && pass "docs/README.md links every page under docs/; the check notices a page left out or a link removed"
+
+rules_ok=1
+for dp in $(docs_unlinked docs/agents AGENTS.md docs/agents/); do
+	fail "docs/agents/$dp isn't linked from AGENTS.md, so nobody who starts there would find it"
+	rules_ok=0
+done
+git ls-files --cached --others --exclude-standard -- '*/AGENTS.md' >"$tmp/folder-rules"
+while IFS= read -r fr; do
+	grep -qF "]($fr)" AGENTS.md || { fail "$fr isn't linked from AGENTS.md, so nobody who starts there would find it"; rules_ok=0; }
+done <"$tmp/folder-rules"
+[ ! -e agents/AGENTS.md ] || { fail "agents/AGENTS.md would be loaded as an agent; put the rules in docs/agents/"; rules_ok=0; }
+grep -v '](docs/agents/' AGENTS.md >"$tmp/no-rules"
+[ -n "$(docs_unlinked docs/agents "$tmp/no-rules" docs/agents/)" ] || { fail "agent instructions: the check didn't notice links removed from AGENTS.md"; rules_ok=0; }
+[ "$rules_ok" = 1 ] && pass "AGENTS.md links every page in docs/agents/ and every folder's AGENTS.md; the check notices links removed"
 
 knackpack_names() {
 	grep -rhoE 'KNACKPACK_[A-Z0-9_]+(\\u)?' "$@" 2>/dev/null | grep -v '\\u$' | LC_ALL=C sort -u
@@ -113,9 +127,8 @@ fi
 
 eval_table_drift() {
 	LC_ALL=C awk -f scripts/eval-table.awk "$1" >"$tmp/et-table"
-	awk -v sect="${3-}" '
-		sect != "" && /^## / { on = (substr($0, 4) == sect); next }
-		(sect == "" || on) && /^claude plugin eval / {
+	awk '
+		/^claude plugin eval / {
 			line = $0; gsub(/[[:space:]]+/, " ", line); sub(/ $/, "", line)
 			if (!match(line, / --tag [^ ]+/)) { print "!the command \"" line "\" has no --tag"; next }
 			tag = substr(line, RSTART + 7, RLENGTH - 7); rest = substr(line, RSTART + RLENGTH)
@@ -129,9 +142,9 @@ eval_table_drift() {
 	grep '^[^!]' "$tmp/et-table" >"$tmp/et-rows"
 	grep '^[^!]' "$tmp/et-cmds" >"$tmp/et-runs"
 	if [ ! -s "$tmp/et-rows" ]; then
-		printf '%s\n' "$1 has no eval table rows under Before you publish"
+		printf '%s\n' "$1 has no eval table rows"
 	elif [ ! -s "$tmp/et-runs" ]; then
-		printf '%s\n' "$2${3:+, in its $3 section,} has no claude plugin eval commands"
+		printf '%s\n' "$2 has no claude plugin eval commands"
 	else
 		awk -F '\t' -v src="$2" '
 			FNR == NR { if ($1 in opt) print "the eval table has more than one row for " $1; opt[$1] = $2; gr[$1] = $3; tag[++n] = $1; next }
@@ -143,18 +156,18 @@ eval_table_drift() {
 		' "$tmp/et-rows" "$tmp/et-runs"
 	fi
 }
-et_src=docs/development.md et_sect=
+et_page=docs/agents/evals.md et_src=docs/development.md
 et_ok=1
-eval_table_drift .claude/CLAUDE.md "$et_src" "$et_sect" >"$tmp/et-drift"
+eval_table_drift "$et_page" "$et_src" >"$tmp/et-drift"
 while IFS= read -r line; do
 	fail "eval table and commands: $line"
 	et_ok=0
 done <"$tmp/et-drift"
-awk '/^## / { on = ($0 ~ /^## Before you publish/) } on && !gone && /^[[:space:]]*\|.*`/ { gone = 1; next } 1' .claude/CLAUDE.md >"$tmp/et-claude"
-[ -n "$(eval_table_drift "$tmp/et-claude" "$et_src" "$et_sect")" ] || { fail "eval table and commands: the drift check didn't notice a row removed from the table"; et_ok=0; }
-awk -v sect="$et_sect" '/^## / { on = (substr($0, 4) == sect) } (sect == "" || on) && !gone && /^claude plugin eval / { gone = 1; next } 1' "$et_src" >"$tmp/et-docs"
-[ -n "$(eval_table_drift .claude/CLAUDE.md "$tmp/et-docs" "$et_sect")" ] || { fail "eval table and commands: the drift check didn't notice a command removed from $et_src"; et_ok=0; }
-[ "$et_ok" = 1 ] && pass "eval table in .claude/CLAUDE.md: each tag, option and grant matches a command in $et_src, and each command's tag has a row; the drift check notices a row or a command removed"
+awk '!gone && /^\|.*`/ { gone = 1; next } 1' "$et_page" >"$tmp/et-rows-cut"
+[ -n "$(eval_table_drift "$tmp/et-rows-cut" "$et_src")" ] || { fail "eval table and commands: the drift check didn't notice a row removed from the table"; et_ok=0; }
+awk '!gone && /^claude plugin eval / { gone = 1; next } 1' "$et_src" >"$tmp/et-docs"
+[ -n "$(eval_table_drift "$et_page" "$tmp/et-docs")" ] || { fail "eval table and commands: the drift check didn't notice a command removed from $et_src"; et_ok=0; }
+[ "$et_ok" = 1 ] && pass "eval table in $et_page: each tag, option and grant matches a command in $et_src, and each command's tag has a row; the drift check notices a row or a command removed"
 
 pick_ok=1
 if ! sh scripts/eval-picker.sh --tags scripts/review-protocol.md skills/zz-not-in-the-map/SKILL.md \

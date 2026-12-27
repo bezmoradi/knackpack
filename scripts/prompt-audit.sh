@@ -21,32 +21,6 @@ others_hook() {
 	done
 }
 
-if [ "${1:-}" = --ensure ]; then
-	url=$(git config --get remote.origin.url 2>/dev/null | tr '[:upper:]' '[:lower:]')
-	case ${url%/} in
-	https://github.com/bezmoradi/knackpack | https://github.com/bezmoradi/knackpack.git | \
-		git@github.com:bezmoradi/knackpack | git@github.com:bezmoradi/knackpack.git | \
-		ssh://git@github.com/bezmoradi/knackpack | ssh://git@github.com/bezmoradi/knackpack.git) ;;
-	*) exit 0 ;;
-	esac
-	if [ "$0" != "$main_copy" ]; then
-		c=$(git show "$main_copy" 2>/dev/null) && [ -n "$c" ] || exit 0
-		exec sh -c "$c" "$main_copy" --ensure
-	fi
-	old=$(old_hook) || exit 0
-	case $(git config --get core.hooksPath) in
-	"$hooks") ;;
-	'')
-		[ -f "$(git rev-parse --show-toplevel)/$hooks/pre-push" ] && [ -z "$(others_hook "$old")" ] || exit 0
-		git config core.hooksPath "$hooks" 2>/dev/null || exit 0
-		printf 'knackpack: this clone now runs the Git hooks in %s: a commit is checked for comments and test files, and a push runs origin/main'\''s scripts/prompt-audit.sh --hook.\n' "$hooks"
-		;;
-	*) exit 0 ;;
-	esac
-	! is_old_hook "$old" || rm -f "$old" 2>/dev/null
-	exit 0
-fi
-
 fail() {
 	printf 'prompt-audit: %s\n' "$1" >&2
 	exit 2
@@ -113,7 +87,7 @@ audit() {
 	tmp=$(mktemp -d "${TMPDIR:-/tmp}/kp-prompt-audit.XXXXXX") || fail "can't make a temporary folder"
 	mkdir -p "$store" || fail "can't create $store"
 	git diff --name-only --diff-filter=d "$mb" "$commit" -- 'skills/*/SKILL.md' 'agents/*.md' \
-		.claude/CLAUDE.md scripts/review-protocol.md >"$tmp/changed" || fail "can't list the changed files"
+		AGENTS.md '*/AGENTS.md' 'docs/agents/*.md' scripts/review-protocol.md >"$tmp/changed" || fail "can't list the changed files"
 	: >"$tmp/list"
 	while IFS= read -r f; do
 		case $f in agents/*)

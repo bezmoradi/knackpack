@@ -26,16 +26,16 @@ counts_ok=1
 nums=$(printf '%s' "$words" | tr ' ' '|')
 {
 	grep -ohiE "(^|[^a-z])($nums) (skills|review agents|agents|agent files|hooks)" README.md docs/*.md
-	grep -oiE "(^|[^a-z])($nums) agent files" .claude/CLAUDE.md
+	grep -oiE "(^|[^a-z])($nums) agent files" docs/agents/skills-and-agents.md
 } | sed 's/^[^a-zA-Z]*//' >"$tmp/counts"
 if [ "$notes" = 1 ]; then
-	notes_skipped="$notes_skipped, the counts of skills, agents and hooks in the README, docs/ and CLAUDE.md"
+	notes_skipped="$notes_skipped, the counts of skills, agents and hooks in the README and docs/"
 	: >"$tmp/counts"
 	counts_ok=0
 fi
 while read -r w noun rest; do
 	case $noun in skills) want=$(word "$skills_n") ;; review | agents | agent) want=$(word "$n") ;; hooks) want=$(word "$hooks_n") ;; esac
-	[ "$(printf '%s' "$w" | tr '[:upper:]' '[:lower:]')" = "$want" ] || { fail "README.md, docs/ or CLAUDE.md says \"$w $noun${rest:+ $rest}\", but there are $want"; counts_ok=0; }
+	[ "$(printf '%s' "$w" | tr '[:upper:]' '[:lower:]')" = "$want" ] || { fail "README.md or docs/ says \"$w $noun${rest:+ $rest}\", but there are $want"; counts_ok=0; }
 done <"$tmp/counts"
 [ -s "$tmp/counts" ] || [ "$notes" = 1 ] || { fail "README.md and docs/ name no counts of skills, agents or hooks"; counts_ok=0; }
 [ "$counts_ok" = 1 ] && pass "counts in README.md and docs/: $skills_n skills, $n agents, $hooks_n hooks"

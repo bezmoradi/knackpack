@@ -4,8 +4,7 @@ The repository layout:
 
 ```text
 knackpack/
-├── .claude/
-│   └── CLAUDE.md          # the rules for changing knackpack
+├── AGENTS.md              # the rules for changing knackpack, and where the rules for one part are
 ├── .claude-plugin/
 │   ├── marketplace.json   # makes the repo installable as a marketplace
 │   └── plugin.json        # the plugin's name, version and metadata
@@ -21,23 +20,31 @@ knackpack/
 │       └── workflow-guard.yml     # asks for the maintainer's label on a change to the checks
 ├── .githooks/             # what git runs before a commit and before a push
 ├── agents/                # one Markdown file per agent
+├── docs/                  # the documentation, with the rules that cover several folders in docs/agents/
 ├── evals/                 # behavior evals for claude plugin eval
 ├── hooks/                 # hooks.json and the scripts for Track intent and the turn check, the challenge rules, the context warning, the compaction focus, the update notice and the reply check
 ├── scripts/
 │   ├── check-*.sh         # one check each, named for what it covers
 │   ├── commit-docs.sh     # commits a brief or plan when KNACKPACK_DOCS=repo asks for it
 │   ├── eval-picker.sh     # prints the eval commands that cover a change
+│   ├── eval-table.awk     # reads the eval table for eval-picker.sh and check-docs.sh
+│   ├── incident-check.sh  # decides for Fix incident whether a fix may start
 │   ├── lint.sh            # one static check by name, with the linters' versions
 │   ├── no-comments.sh     # fails on a comment or a lint suppression in any file
 │   ├── prompt-audit.sh    # audits changed skills and agents with /doctor prompt-audit before a push
+│   ├── repo-settings.sh   # tells whether a repository's own settings may set a variable, for commit-docs.sh and incident-check.sh
+│   ├── requirements-check.sh # checks a requirements brief before anyone plans from it
+│   ├── review-coverage.sh # checks that every reviewer Orchestrate review started gave a verdict
 │   ├── review-protocol.md # the one source of the agents' shared review protocol
+│   ├── review-scope.sh    # resolves each review's snapshot and base the same way
 │   ├── sync-protocol.sh   # copies that source into every agent
 │   ├── sync-tools.sh      # writes the table of every skill's and agent's tools into docs/trust-boundary.md
+│   ├── trigger-gate.sh    # checks, after the audit, that a changed description still starts its skill or agent
 │   └── verify.sh          # runs every check, before publishing
 └── skills/                # one folder per skill, each with a SKILL.md
 ```
 
-The marketplace installs the repository root as the plugin, so every file at the root ships to every user, and the hooks run at every session start, message, file edit and turn end for everyone who installs it. Read the rules in [`.claude/CLAUDE.md`](../.claude/CLAUDE.md) before you change anything.
+The marketplace installs the repository root as the plugin, so every file at the root ships to every user, and the hooks run at every session start, message, file edit and turn end for everyone who installs it. Read the rules in [`AGENTS.md`](../AGENTS.md) before you change anything.
 
 To try your changes without installing anything, start Claude Code with the plugin loaded from your clone:
 
@@ -64,7 +71,7 @@ The table of tools in [Trust Boundary](trust-boundary.md#tools-each-skill-and-ag
 sh knackpack/scripts/sync-tools.sh
 ```
 
-To have Claude Code's `/doctor prompt-audit` (2.1.283 or later) check every skill, agent, `.claude/CLAUDE.md` and `scripts/review-protocol.md` you change before it's pushed, turn on the Git hooks in `.githooks/`. The audit needs jq and a signed-in `claude`:
+To have Claude Code's `/doctor prompt-audit` (2.1.283 or later) check every skill, agent, `AGENTS.md`, page in `docs/agents/` and `scripts/review-protocol.md` you change before it's pushed, turn on the Git hooks in `.githooks/`, once in each clone. The audit needs jq and a signed-in `claude`:
 
 ```text
 sh knackpack/scripts/prompt-audit.sh --install
@@ -80,7 +87,7 @@ No GitHub job runs on macOS. On a Mac the push therefore also runs `scripts/chec
 
 When the audit passes, the hook also runs `scripts/trigger-gate.sh`, which costs nothing unless the push changes the description of an existing skill or agent that Claude may start. It then runs that component's `trigger` cases from `origin/main` on the merge base and on your commit, and stops the push if the component starts less often where it should, or more where it shouldn't, or no case measures it. `KNACKPACK_TRIGGER_BUDGET` caps the spend per commit (default: 5 dollars), results are kept like the audit's, with each run's `trace.jsonl` beside them so a block can be read later, and `sh knackpack/scripts/trigger-gate.sh --accept <component>` accepts a verdict you've read. For a second look at a block one run may have tipped, `--rerun <component> <N>` runs only that component's cases N more times on each side, at each run's cost, and pools them with the kept runs under the same strict comparison; the push uses a kept rerun but never starts one, and a pooled result that still drops still blocks. Since the push uses what it keeps, run it from `origin/main`'s copy, as below: `c=$(git show origin/main:scripts/trigger-gate.sh) && sh -c "$c" trigger-gate.sh --rerun <component> <N>`.
 
-The hook runs `origin/main`'s copy of `prompt-audit.sh --hook`, read with `git show`, and that runs `origin/main`'s `trigger-gate.sh`, so a branch that edits or deletes either script is still judged by main's, and a check merged into `--hook` reaches the hook once you fetch. In a clone of this repository Claude Code turns the hooks on at session start. Without `origin/main` the hook stops the push. Like the other scripts, it's a check for an agent that follows the rules, not a security boundary. Run by hand, the scripts are your checkout's copies, which is fine for trying a change to them. To run ahead of a push what the push will run, and save results it reuses, so a long audit can't outlast the push's connection, run `origin/main`'s copies in the clone, in the background, with the same `KNACKPACK_TRIGGER_RUNS` as the push:
+The hook runs `origin/main`'s copy of `prompt-audit.sh --hook`, read with `git show`, and that runs `origin/main`'s `trigger-gate.sh`, so a branch that edits or deletes either script is still judged by main's, and a check merged into `--hook` reaches the hook once you fetch. Nothing turns the hooks on for you: a clone where nobody ran `--install` pushes without these checks. Without `origin/main` the hook stops the push. Like the other scripts, it's a check for an agent that follows the rules, not a security boundary. Run by hand, the scripts are your checkout's copies, which is fine for trying a change to them. To run ahead of a push what the push will run, and save results it reuses, so a long audit can't outlast the push's connection, run `origin/main`'s copies in the clone, in the background, with the same `KNACKPACK_TRIGGER_RUNS` as the push:
 
 ```text
 git fetch origin
@@ -99,7 +106,7 @@ It goes on after a failure and prints one line for each check, named as in CI: `
 | Check | Command | What it reads |
 | --- | --- | --- |
 | `No test files or testdata` | `sh scripts/lint.sh tests` | file names outside `evals/` |
-| `Files` | `sh scripts/check-files.sh` | conflict markers, CRLF line endings, unusual characters in a path, names that differ only in case, large files, email addresses and what mustn't be at the root |
+| `Files` | `sh scripts/check-files.sh` | conflict markers, CRLF line endings, unusual characters in a path, names that differ only in case, large files, email addresses, instructions only one coding agent reads and what mustn't be at the root |
 | `Spelling` | `sh scripts/lint.sh spelling` | [typos](https://github.com/crate-ci/typos), with `.typos.toml` |
 | `actionlint`, `zizmor` | `sh scripts/lint.sh actionlint`, `sh scripts/lint.sh zizmor` | the workflows, with [actionlint](https://github.com/rhysd/actionlint) and [zizmor](https://docs.zizmor.sh) |
 | `Shell` | `sh scripts/lint.sh shell` | the scripts and hooks as POSIX `sh`, with [ShellCheck](https://www.shellcheck.net) |
@@ -109,7 +116,7 @@ It goes on after a failure and prints one line for each check, named as in CI: `
 | `No comments` | `sh scripts/no-comments.sh` | every file git tracks or would add |
 | `Required checks` | `sh scripts/check-required.sh` | that the ruleset requires each job that runs on a pull request, and that none can be skipped |
 | `Agents and skills` | `sh scripts/check-agents.sh` | frontmatter, sizes, the total length of the descriptions every session loads, the catalog, the [Agent Skills](https://agentskills.io/specification) format and the eval cases' files |
-| `Documentation tables` | `sh scripts/check-docs.sh` | the lists of pages, settings and eval commands, and the table of tools |
+| `Documentation tables` | `sh scripts/check-docs.sh` | the lists of pages, agent instructions, settings and eval commands, and the table of tools |
 | `Version and changelog` | `sh scripts/check-version.sh` | the version against `origin/main`'s, the changelog's headings and the counts in the documents |
 | `Review limits` | `sh scripts/check-review.sh` | what may start Claude's review, and what its two jobs may do |
 | `Plugin` | `sh scripts/check-plugin.sh` | `claude plugin validate`, where only the missing-icon warning is expected, and the hooks and scripts under `dash`, `sh` and `bash` |
@@ -163,7 +170,7 @@ The ruleset in [`.github/rulesets/main.json`](../.github/rulesets/main.json) req
 
 - `Static checks` and `Plugin` run the scripts above.
 - `Linked issue` asks for an issue that the pull request closes: write `Closes #<number>` in the description. Dependabot's pull requests need none.
-- `Workflow guard` asks for the label `review-override` when a pull request changes what checks it: anything under `.github/`, `.githooks/` or `scripts/`, `.claude/settings.json`, or a file that sets a linter up, in any folder. The maintainer reads the change and adds the label after the last push; the next push needs it again. Only the maintainer adds it. Every pull request from Dependabot changes `.github/`, so each one needs it.
+- `Workflow guard` asks for the label `review-override` when a pull request changes what checks it: anything under `.github/`, `.githooks/` or `scripts/`, or a file that sets a linter up, in any folder. The maintainer reads the change and adds the label after the last push; the next push needs it again. Only the maintainer adds it. Every pull request from Dependabot changes `.github/`, so each one needs it.
 
 The checks are a signal, not a security boundary: a pull request runs its own copy of the workflows and scripts, except for `Workflow guard`, which runs from `main`. That's why such a change needs the maintainer's eyes, whatever the other checks show.
 
